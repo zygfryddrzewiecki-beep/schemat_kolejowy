@@ -13,47 +13,28 @@
     <a href="linie.html">Linie</a>
     <a href="zrodla.html" class="biezaca">Źródła i prawa</a>
   </nav>
-  <h1>Źródła danych i prawa autorskie</h1>
+  <h1>Źródła danych</h1>
   <p class="opis">To nieoficjalny projekt hobbystyczny. Nie jest powiązany z PKP Intercity ani z PKP Polskimi Liniami Kolejowymi.</p>
 
   <h2>Dane rozkładowe</h2>
-  <p>Rozkład jazdy pochodzi od PKP Polskie Linie Kolejowe S.A.
-     (<a href="https://pdp-api.plk-sa.pl/api-documentation">PLK Open Data API</a>;
-     <a href="https://pdp-api.plk-sa.pl/api/v1/terms/html?lang=en">warunki korzystania z API</a>).</p>
+  <p>Rozkład jazdy pochodzi od <a href="https://www.plk-sa.pl/">PKP Polskie Linie Kolejowe S.A.</a>.</p>
   <p id="zakres" hidden></p>
   <p>Dane mają charakter informacyjny i orientacyjny. Nie mogą być podstawą roszczeń wobec przewoźników ani PKP PLK.
      Przed podróżą sprawdź rozkład w oficjalnych źródłach, bo może się zmienić (utrudnienia, objazdy, korekty rozkładu).</p>
 
   <h2>Opracowanie GTFS</h2>
-  <p>Rozkład w formacie GTFS opracował Mikołaj Kuranowski
-     (<a href="https://mkuran.pl/gtfs/">mkuran.pl/gtfs</a>). Plik jest udostępniony na licencji MIT,
+  <p>Dane rozkładowe pochodzą z pliku GTFS udostępnianego przez 
+     (<a href="https://mkuran.pl/gtfs/">Mikołaja Kuranowskiego</a>). Plik jest udostępniony na licencji MIT,
      Copyright &copy; 2025&ndash;2026 Mikołaj Kuranowski. Pełny tekst licencji znajduje się w pliku
      <a href="LICENSE-GTFS.txt">LICENSE-GTFS.txt</a>.</p>
-
-  <h2>Własne przetwarzanie danych</h2>
-  <p>Pliki w folderze <code>wyniki/</code> powstały ze skryptu <a href="gtfs_na_json.py">gtfs_na_json.py</a>, który przetwarza powyższy GTFS.
-     Przypisanie pociągów do linii, odległości między stacjami (z geometrii trasy albo, gdy jej brak, w linii prostej),
-     prędkości handlowe i prędkości między stacjami są wyliczeniami własnymi. Nie pochodzą od PKP Intercity ani PKP PLK,
-     są przybliżone i mogą zawierać błędy. Przy odcinkach liczonych w linii prostej przy wartości stoi znak ~.</p>
-  <p>Uzupełniające dane ręczne: przypisania pociągów do linii, dopasowania nazw stacji do schematu,
-     opis taboru (źródło: <mark>uzupełnij, np. własne obserwacje / nazwa serwisu</mark>).</p>
-
-  <h2>Schemat</h2>
-  <p>Schemat linii narysowałem samodzielnie, wzorując się na danych udostępnionych przez PKP Intercity.
-     Nie jest to oficjalna grafika PKP Intercity.</p>
-
-  <h2>Biblioteki i usługi zewnętrzne</h2>
-  <p>Strona nie korzysta z zewnętrznych bibliotek ani usług. Przesuwanie i przybliżanie schematu to własny kod,
-     a wszystkie pliki są wczytywane z tego samego serwera.</p>
 
   <h2>Znaki towarowe</h2>
   <p>Nazwy PKP Intercity i PKP Polskie Linie Kolejowe oraz nazwy handlowe pociągów należą do ich właścicieli
      i są użyte wyłącznie informacyjnie.</p>
 
   <h2>Licencja tego projektu</h2>
-  <p><mark>Uzupełnij: licencja własnego kodu i schematu.</mark> Dotyczy tylko moich plików (strony, skrypt, schemat).
-     Nie obejmuje danych rozkładowych, do których stosują się zasady wymienione wyżej.</p>
-  <p>Błędy i uwagi: <mark>link do zgłoszeń (Issues) w repozytorium na GitHubie</mark>.</p>
+  <p>Kod źródłowy i schemat schemat.svg są udostępnione na licencji MIT (zob. plik <a href="LICENSE.txt">LICENSE.txt</a>).</p>
+  <p>Błędy i uwagi: <a href="https://github.com/zygfryddrzewiecki-beep/schemat_kolejowy/issues">link</a>.</p>
 
   <footer><a href="index.html">Schemat</a> · <a href="linie.html">Linie</a></footer>
 </main>

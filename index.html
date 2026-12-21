@@ -690,21 +690,51 @@ function panZoom(svg) {
   svg.style.touchAction = 'none';
 
   const MIN = 0.5, MAX = 12;
+  const TLUMIENIE = 400;      // ms: im większa wartość, tym dłużej schemat „płynie" po puszczeniu palca
+  const PROG_INERCJI = 0.1;   // px/ms: wolniejszy ruch nie uruchamia inercji
+  const MAX_PREDKOSC = 4;     // px/ms
   let k = 1, tx = 0, ty = 0, zaplanowane = false;
   const stan = { przeciagano: false, dotyk: false };
   const wskazniki = new Map();   // id wskaźnika -> { x, y }
   let start = null, szczypanie = null;
+  let probki = [], inercja = null, bylSzczypanie = false;
 
+  function nalozPrzeksztalcenie() {
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    if (vb && vb.width) {   // nie pozwalamy „zgubić" schematu poza ekranem: zostaje widoczne min. 20% jego szerokości i wysokości
+      tx = Math.min(vb.x + 0.8 * vb.width - k * vb.x, Math.max(vb.x + 0.2 * vb.width - k * (vb.x + vb.width), tx));
+      ty = Math.min(vb.y + 0.8 * vb.height - k * vb.y, Math.max(vb.y + 0.2 * vb.height - k * (vb.y + vb.height), ty));
+    }
+    widok.setAttribute('transform', 'matrix(' + k + ' 0 0 ' + k + ' ' + tx + ' ' + ty + ')');
+  }
   function zastosuj() {   // przekształcenie nakładamy raz na klatkę animacji
     if (zaplanowane) return;
     zaplanowane = true;
-    requestAnimationFrame(() => {
-      zaplanowane = false;
-      widok.setAttribute('transform', 'matrix(' + k + ' 0 0 ' + k + ' ' + tx + ' ' + ty + ')');
-    });
+    requestAnimationFrame(() => { zaplanowane = false; nalozPrzeksztalcenie(); });
+  }
+  // inercja: po puszczeniu palca (lub myszki) schemat jedzie dalej i stopniowo zwalnia
+  function zatrzymajInercje() {
+    const byla = inercja !== null;
+    if (byla) { cancelAnimationFrame(inercja); inercja = null; }
+    return byla;
+  }
+  function uruchomInercje(vx, vy) {   // prędkość w pikselach ekranu na milisekundę
+    let ostatni = null;
+    const krok = czas => {
+      const dt = ostatni === null ? 16 : Math.min(50, czas - ostatni);
+      ostatni = czas;
+      const s = svg.getScreenCTM().a;
+      tx += vx * dt / s; ty += vy * dt / s;
+      nalozPrzeksztalcenie();
+      const f = Math.exp(-dt / TLUMIENIE);
+      vx *= f; vy *= f;
+      inercja = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(krok) : null;
+    };
+    inercja = requestAnimationFrame(krok);
   }
   const naSchemat = (cx, cy) => { const p = new DOMPoint(cx, cy).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
   function przybliz(cx, cy, nowyK) {   // przybliżenie wokół punktu ekranu
+    zatrzymajInercje();
     nowyK = Math.min(MAX, Math.max(MIN, nowyK));
     const [sx, sy] = naSchemat(cx, cy);
     const wx = (sx - tx) / k, wy = (sy - ty) / k;
@@ -729,9 +759,12 @@ function panZoom(svg) {
   svg.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     stan.dotyk = e.pointerType !== 'mouse';
+    const bylaInercja = zatrzymajInercje();   // dotknięcie jadącego schematu tylko go zatrzymuje (bez kliknięcia)
     wskazniki.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (wskazniki.size === 1) { start = { x: e.clientX, y: e.clientY }; stan.przeciagano = false; }
-    else if (wskazniki.size === 2) { stan.przeciagano = true; zacznijSzczypanie(); }
+    if (wskazniki.size === 1) {
+      start = { x: e.clientX, y: e.clientY }; stan.przeciagano = bylaInercja; probki = []; bylSzczypanie = false;
+      if (bylaInercja) { try { svg.setPointerCapture(e.pointerId); } catch (_) {} }
+    } else if (wskazniki.size === 2) { stan.przeciagano = true; bylSzczypanie = true; zacznijSzczypanie(); }
   });
   svg.addEventListener('pointermove', e => {
     const p = wskazniki.get(e.pointerId);
@@ -744,6 +777,8 @@ function panZoom(svg) {
       }
       przesun(e.clientX - p.x, e.clientY - p.y);
       p.x = e.clientX; p.y = e.clientY;
+      probki.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
+      while (probki.length > 1 && e.timeStamp - probki[0].t > 100) probki.shift();   // liczy się ostatnie ~100 ms ruchu
     } else if (wskazniki.size === 2 && szczypanie) {
       p.x = e.clientX; p.y = e.clientY;
       const { mx, my, d } = dwa();
@@ -757,6 +792,14 @@ function panZoom(svg) {
     wskazniki.delete(e.pointerId);
     szczypanie = null;
     if (wskazniki.size === 1) stan.przeciagano = true;   // został jeden palec po szczypaniu: dalej przesuwanie, nie kliknięcie
+    if (e.type === 'pointerup' && wskazniki.size === 0 && stan.przeciagano && !bylSzczypanie && probki.length >= 2) {
+      const a = probki[0], b = probki[probki.length - 1], dt = b.t - a.t;
+      if (dt > 0 && e.timeStamp - b.t < 80) {   // jeśli palec zatrzymał się przed puszczeniem, inercji nie ma
+        const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt, v = Math.hypot(vx, vy);
+        if (v > PROG_INERCJI) { const c = Math.min(1, MAX_PREDKOSC / v); uruchomInercje(vx * c, vy * c); }
+      }
+    }
+    probki = [];
   };
   svg.addEventListener('pointerup', koniec);
   svg.addEventListener('pointercancel', koniec);
@@ -778,7 +821,7 @@ function panZoom(svg) {
   const srodek = () => { const r = svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   przycisk('+', 'Przybliż', () => przybliz(...srodek(), k * 1.5));
   przycisk('−', 'Oddal', () => przybliz(...srodek(), k / 1.5));
-  przycisk('⟲', 'Pokaż cały schemat', () => { k = 1; tx = 0; ty = 0; zastosuj(); });
+  przycisk('⟲', 'Pokaż cały schemat', () => { zatrzymajInercje(); k = 1; tx = 0; ty = 0; zastosuj(); });
   svg.parentNode.appendChild(panel);
 
   return {

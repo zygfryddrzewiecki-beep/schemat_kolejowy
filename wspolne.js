@@ -151,8 +151,10 @@ function opisKursowania(dni) {
   for (const x of wOkresie) { const w = dzienTygodnia(x.d); ile[w]++; if (x.jedzie) jedzie[w]++; }
   const regularne = [0, 1, 2, 3, 4, 5, 6].filter(w => ile[w] && jedzie[w] / ile[w] >= 0.5);
   const wyjatki = wOkresie.filter(x => x.jedzie !== regularne.includes(dzienTygodnia(x.d))).length;
-  const okres = (od > zakresOd || do_ < zakresDo) ? ', od ' + dataPelna(od) + ' do ' + dataPelna(do_) : '';
-  if (!regularne.length || wyjatki > 0.25 * jade.length) return 'nieregularnie (' + jade.length + ' z ' + dni.length + ' dni rozkładu)' + okres;
+  // okres podajemy tylko, gdy kursowanie zaczyna się lub kończy wyraźnie (ponad tydzień) wewnątrz zakresu rozkładu
+  const okres = (od - zakresOd > 7 * DOBA || zakresDo - do_ > 7 * DOBA) ? ', od ' + dataPelna(od) + ' do ' + dataPelna(do_) : '';
+  // nieregularnie = brak stałych dni tygodnia albo ponad 25% wyjątków (min. 6 dni: przy krótkim zakresie dat same święta to kilka wyjątków)
+  if (!regularne.length || wyjatki > Math.max(0.25 * jade.length, 6)) return 'nieregularnie (' + jade.length + ' z ' + dni.length + ' dni rozkładu)' + okres;
   const dniTxt = regularne.length === 7 ? 'codziennie' : grupujDni(regularne);
   return dniTxt + (wyjatki ? ', z wyjątkami' : '') + okres;
 }
