@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linia – PKP Intercity</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body class="strona">
+<main>
+  <nav>
+    <a href="index.html">Schemat</a>
+    <a href="linie.html">Linie</a>
+    <a href="zrodla.html">Źródła i prawa</a>
+  </nav>
+  <h1 id="tytul">Linia</h1>
+  <p class="opis" id="opis">Wczytuję…</p>
+  <div id="pociagi"></div>
+  <h2 id="h-warianty" hidden>Warianty przebiegu i stacje</h2>
+  <div id="warianty"></div>
+  <footer>Dane: rozkłady GTFS, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
+</main>
+<script src="wspolne.js"></script>
+<script>
+// godzina odjazdu pociągu ze stacji początkowej najdłuższego kursu, w minutach od północy (24:30 = 1470)
+function odjazd(lista) {
+  const [g, m] = najdluzszy(lista).t[0][3].split(':').map(Number);
+  return g * 60 + m;
+}
+const lacz = t => t.slice().sort((a, b) => a.localeCompare(b, 'pl')).join('|');
+
+async function start() {
+  const kod = new URLSearchParams(location.search).get('kod');
+  const opis = document.getElementById('opis');
+  if (!kod) { opis.innerHTML = 'Nie podano linii. Wybierz ją z <a href="linie.html">listy linii</a>.'; return; }
+  document.getElementById('tytul').textContent = 'Linia ' + kod;
+  document.title = 'Linia ' + kod + ' – PKP Intercity';
+
+  const [dane, sr] = await Promise.all([wczytajKursy(kod), wczytajPlik('services.json')]);
+  if (!dane) { opis.innerHTML = 'Nie ma takiej linii. Wybierz ją z <a href="linie.html">listy linii</a>.'; return; }
+  if (sr) przygotujSerwisy(sr);
+  const kursy = Object.values(dane.kursy);
+
+  // grupowanie kursów po numerze pociągu
+  const grupy = new Map();
+  for (const r of kursy) {
+    const n = rozbierzNazwe(r.p, r.t[r.t.length - 1][1]);
+    if (!grupy.has(n.numer)) grupy.set(n.numer, []);
+    grupy.get(n.numer).push(r);
+  }
+
+  // relacja: końce najdłuższego kursu + inne stacje, w których zaczynają/kończą się kursy
+  const wzorcowy = najdluzszy(kursy);
+  const od = wzorcowy.t[0][1], do_ = wzorcowy.t[wzorcowy.t.length - 1][1];
+  const konce = new Map();
+  for (const r of kursy) for (const s of [r.t[0], r.t[r.t.length - 1]]) konce.set(s[1], (konce.get(s[1]) || 0) + 1);
+  const takze = [...konce.entries()].filter(([n]) => n !== od && n !== do_).sort((a, b) => b[1] - a[1]).map(([n]) => n);
+  opis.textContent = od + ' – ' + do_ + (takze.length ? ', a także kursy do/z: ' + takze.join(', ') : '') +
+    ' · pociągów: ' + grupy.size;
+
+  const wiersze = [...grupy.entries()].sort((a, b) => odjazd(a[1]) - odjazd(b[1]) || a[0].localeCompare(b[0], 'pl', { numeric: true })).map(([numer, lista]) => {
+    const r = najdluzszy(lista);
+    const n = rozbierzNazwe(r.p, r.t[r.t.length - 1][1]);
+    const a = document.createElement('a');
+    a.href = 'pociag.html?linia=' + encodeURIComponent(kod) + '&nr=' + encodeURIComponent(numer.replace('/', '-'));
+    a.textContent = n.kat + ' ' + numer + (n.nazwa ? ' ' + n.nazwa : '');
+    const dni = dniKursowania(lista.map(k => k.s));
+    const kom = document.createElement('div');
+    kom.textContent = opisKursowania(dni);
+    if (dni.length) kom.appendChild(paskiMiesiecy(dni));
+    return [a, r.t[0][1] + ' – ' + r.t[r.t.length - 1][1], godz(r.t[0][3]), godz(r.t[r.t.length - 1][2]), kom];
+  });
+  document.getElementById('pociagi').replaceChildren(
+    zbudujTabele([['Pociąg'], ['Relacja'], ['Odjazd'], ['Przyjazd'], ['Kursowanie']], wiersze));
+
+  // warianty przebiegu: jedna pozycja na parę stacji końcowych (oba kierunki razem),
+  // po rozwinięciu stacje najdłuższego kursu
+  const pary = new Map();
+  for (const r of kursy) {
+    const k = lacz([r.t[0][1], r.t[r.t.length - 1][1]]);
+    if (!pary.has(k)) pary.set(k, []);
+    pary.get(k).push(r);
+  }
+  const lista = [...pary.values()].sort((a, b) => najdluzszy(b).t.length - najdluzszy(a).t.length || b.length - a.length);
+  const cont = document.getElementById('warianty');
+  cont.replaceChildren();
+  for (const grupa of lista) {
+    const r = najdluzszy(grupa);
+    const det = document.createElement('details');
+    const sum = document.createElement('summary');
+    sum.textContent = r.t[0][1] + ' – ' + r.t[r.t.length - 1][1] + ' ';
+    const mala = document.createElement('small');
+    mala.textContent = '· kursów: ' + grupa.length;
+    sum.appendChild(mala);
+    det.appendChild(sum);
+    det.appendChild(zbudujTabele([['Stacja'], ['km', 'liczba']], r.t.map(s => [s[1], s[4].toFixed(1).replace('.', ',')])));
+    cont.appendChild(det);
+  }
+  document.getElementById('h-warianty').hidden = false;
+}
+start();
+</script>
+</body>
+</html>

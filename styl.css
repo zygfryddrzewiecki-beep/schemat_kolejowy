@@ -1,0 +1,113 @@
+:root {
+  --grubosc-podswietlenia: 6px;   /* grubość podświetlenia w jednostkach schematu */
+  --kolor-linii: #ffc400;         /* podświetlona linia */
+  --kolor-trasy: #ff6a00;         /* trasa pociągu */
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; font-family: system-ui, Arial, sans-serif; color: #222; }
+
+#uklad { display: grid; grid-template-columns: 1fr 410px; height: 100%; }
+#schemat { position: relative; overflow: hidden; background: #ffffff; }
+#schemat svg { width: 100%; height: 100%; display: block; }
+
+#panel { border-left: 1px solid #ddd; padding: 16px; background: #fff;
+         display: flex; flex-direction: column; overflow: hidden; }
+#tabela { flex: 1; min-height: 0; overflow-y: auto; }
+
+#data-wiersz { display: flex; gap: 6px; align-items: stretch; }
+#data-wiersz input { flex: 1; padding: 8px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; min-width: 0; }
+button { font: inherit; }
+#data-wiersz button { padding: 0 12px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; background: #f4f4f4; cursor: pointer; }
+#data-wiersz button:hover { background: #e8e8e8; }
+#data-opis { font-size: 13px; color: #666; margin: 6px 0 8px; }
+
+#wiersz-pomocniczy { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; flex-wrap: wrap; }
+#inne { font-size: 13px; padding: 4px 10px; border: 1px solid #ccc; border-radius: 14px; background: #fff; cursor: pointer; color: #444; }
+#inne:hover { background: #f0f0f0; }
+details#przew { font-size: 13px; flex: 1; min-width: 160px; }
+details#przew summary { cursor: pointer; padding: 4px 0; color: #444; }
+#przew-lista { max-height: 180px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; padding: 6px 8px; background: #fafafa; }
+#przew-lista label { display: block; padding: 2px 0; cursor: pointer; }
+
+#wroc { align-self: flex-start; margin-bottom: 8px; padding: 4px 10px; border: 1px solid #bbb; border-radius: 6px; background: #f4f4f4; cursor: pointer; }
+#panel h2 { margin: 0 0 4px; font-size: 21px; line-height: 1.2; }
+#info { color: #666; font-size: 14px; margin-bottom: 8px; }
+#chipy { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip { padding: 3px 10px; border: 1px solid #c9c9c9; background: #fff; border-radius: 14px; cursor: pointer; font-size: 13px; font-weight: 600; color: #444; }
+.chip:hover { background: #f3f3f3; }
+.chip.aktywny { border-color: #e0a800; background: #ffe9a0; color: #000; }
+#filtr { width: 100%; padding: 8px; font-size: 15px; margin-bottom: 10px; border: 1px solid #bbb; border-radius: 6px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; border-bottom: 2px solid #ccc; padding: 4px 6px; position: sticky; top: 0; background: #fff; }
+td { border-bottom: 1px solid #eee; padding: 6px; vertical-align: top; }
+tr.klik { cursor: pointer; }
+tr.klik:hover td { background: #fff8e1; }
+td.godz { font-weight: 700; white-space: nowrap; font-size: 16px; }
+.male { display: block; color: #777; font-size: 12px; margin-top: 2px; }
+.szary { color: #999; }
+td.liczba { text-align: right; white-space: nowrap; }
+tr.najszybszy td { background: #fff3d6; font-weight: 600; }
+.podsumowanie { font-size: 13px; line-height: 1.55; margin-bottom: 10px; padding: 8px 10px; background: #f6f6f6; border-radius: 6px; }
+
+.sekcja { margin: 12px 0 2px; padding: 7px 9px; background: #f3f3f3; border-radius: 6px; font-weight: 600; font-size: 14px; }
+.sekcja .male { font-weight: 400; }
+.sekcja.linia { background: #fff1c2; font-size: 15px; }
+.uwaga { font-size: 13px; color: #666; margin: 8px 0; }
+.diag h3 { margin: 14px 0 4px; font-size: 15px; }
+.diag ul { margin: 0; padding-left: 18px; font-size: 13px; }
+
+/* klikalne stacje i linie (niewidoczne pola kliknięcia) */
+.hit { fill: #000; fill-opacity: 0; cursor: pointer; pointer-events: all; }
+.hit-plakietka { fill: #000; fill-opacity: 0; cursor: pointer; pointer-events: all; }
+.hit-linia { fill: none; stroke: #000; stroke-opacity: 0; stroke-width: 8px; pointer-events: stroke; }
+.najechana, .najechana * { fill: #ffe680 !important; }
+.na-trasie, .na-trasie * { fill: #ff9a3c !important; }
+.wybrana, .wybrana * { fill: #ffc400 !important; }
+
+/* podświetlenia linii i trasy: pełne krycie, grubość max 6 jednostek schematu */
+.pod-linia { fill: none; stroke: var(--kolor-linii); stroke-width: var(--grubosc-podswietlenia);
+             stroke-opacity: 1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.pod-trasa { fill: none; stroke: var(--kolor-trasy); stroke-width: var(--grubosc-podswietlenia);
+             stroke-opacity: 1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+@media (max-width: 800px) {
+  #uklad { grid-template-columns: 1fr; grid-template-rows: 1fr 55%; }
+  #panel { border-left: 0; border-top: 1px solid #ddd; padding: 10px 12px; }
+}
+
+/* ===== podstrony (linie.html, linia.html, pociag.html, zrodla.html) ===== */
+body.strona { height: auto; background: #fafafa; }
+.strona main { max-width: 900px; margin: 0 auto; padding: 16px 16px 48px; background: #fff; min-height: 100vh; }
+.strona nav { display: flex; gap: 16px; padding: 10px 0 14px; border-bottom: 1px solid #ddd; margin-bottom: 16px; font-size: 15px; }
+.strona nav a { color: #444; text-decoration: none; }
+.strona nav a:hover, .strona nav a.biezaca { color: #000; font-weight: 600; }
+.strona h1 { font-size: 26px; margin: 8px 0; }
+.strona .opis { color: #666; font-size: 14px; margin: 0 0 14px; }
+.strona input[type=search] { width: 100%; padding: 8px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; margin-bottom: 12px; }
+.strona table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.strona th { text-align: left; padding: 6px 8px; border-bottom: 2px solid #ccc; font-size: 13px; color: #555; }
+.strona td { padding: 6px 8px; border-bottom: 1px solid #eee; }
+.strona td.liczba, .strona th.liczba { text-align: right; }
+.strona td a { color: #0057b8; text-decoration: none; font-weight: 600; }
+.strona td a:hover { text-decoration: underline; }
+.strona footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #ddd; font-size: 13px; color: #666; }
+.strona footer a { color: #666; }
+.strona .pasek { display: flex; gap: 2px; margin-top: 4px; }
+.strona .pasek span { width: 16px; height: 14px; border-radius: 2px; font-size: 9px; line-height: 14px; text-align: center; cursor: default; }
+.strona small.takze { display: block; color: #777; font-size: 12px; margin-top: 2px; }
+.strona details { margin: 6px 0; }
+.strona summary { cursor: pointer; padding: 4px 0; }
+.strona summary small { color: #777; }
+.strona h2 { font-size: 19px; margin: 26px 0 6px; }
+.strona h3 { font-size: 15px; margin: 18px 0 6px; }
+.strona .kalendarz { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 12px; }
+.strona .miesiac { width: 154px; }
+.strona .mies-tyt { font-size: 12px; font-weight: 600; margin-bottom: 3px; color: #444; }
+.strona .siatka { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.strona .siatka span { height: 19px; line-height: 19px; text-align: center; font-size: 10px; border-radius: 2px; color: #999; background: #f3f3f3; }
+.strona .siatka span:empty { background: none; }
+.strona .siatka span.dt { background: none; color: #aaa; font-size: 9px; height: 14px; line-height: 14px; }
+.strona .siatka span.jedzie { color: #fff; font-weight: 600; }
+.strona .legenda { font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0; }
+.strona .legenda i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }

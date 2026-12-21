@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linie PKP Intercity</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body class="strona">
+<main>
+  <nav>
+    <a href="index.html">Schemat</a>
+    <a href="linie.html" class="biezaca">Linie</a>
+    <a href="zrodla.html">Źródła i prawa</a>
+  </nav>
+  <h1>Linie PKP Intercity</h1>
+  <p class="opis" id="opis">Wczytuję…</p>
+  <input type="search" id="szukaj" placeholder="Szukaj po kodzie linii lub stacji (np. P12, Kołobrzeg)">
+  <div id="lista"></div>
+  <footer>Dane: rozkłady GTFS, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
+</main>
+<script src="wspolne.js"></script>
+<script>
+let wszystkie = [];
+
+function rysuj() {
+  const q = norm(document.getElementById('szukaj').value.trim());
+  const pasuje = wszystkie.filter(l => !q || norm(l.kod + ' ' + l.od + ' ' + l.do + ' ' + (l.takze || []).join(' ')).includes(q));
+  const lista = document.getElementById('lista');
+  if (!pasuje.length) { lista.textContent = 'Brak pasujących linii.'; return; }
+
+  const tab = document.createElement('table');
+  const g = tab.createTHead().insertRow();
+  for (const [t, kl] of [['Linia', ''], ['Relacja', ''], ['Liczba pociągów', 'liczba']]) {
+    const th = document.createElement('th'); th.textContent = t; th.className = kl; g.appendChild(th);
+  }
+  const cialo = tab.createTBody();
+  for (const l of pasuje) {
+    const w = cialo.insertRow();
+    const a = document.createElement('a');
+    a.href = 'linia.html?kod=' + encodeURIComponent(l.kod);
+    a.textContent = l.kod;
+    w.insertCell().appendChild(a);
+    const r = w.insertCell();
+    r.textContent = l.od + ' – ' + l.do;
+    if (l.takze && l.takze.length) {
+      const m = document.createElement('small'); m.className = 'takze';
+      m.textContent = 'także kursy do/z: ' + l.takze.join(', ');
+      r.appendChild(m);
+    }
+    for (const n of [l.pociagow]) {
+      const c = w.insertCell(); c.className = 'liczba'; c.textContent = n;
+    }
+  }
+  lista.replaceChildren(tab);
+}
+
+async function start() {
+  const opis = document.getElementById('opis');
+  const dane = await wczytajPlik('linie.json');
+  if (!dane) {
+    opis.textContent = 'Nie znaleziono ' + FOLDER_JSON + 'linie.json. Uruchom ponownie skrypt gtfs_na_json.py ' +
+      'i otwieraj stronę przez serwer (http://localhost:8000).';
+    return;
+  }
+  wszystkie = dane.slice().sort((a, b) => a.kod.localeCompare(b.kod, 'pl', { numeric: true }));
+  opis.textContent = 'Liczba linii: ' + wszystkie.length + '. Kliknij kod linii, aby zobaczyć jej pociągi i przebieg.';
+  document.getElementById('szukaj').addEventListener('input', rysuj);
+  rysuj();
+}
+start();
+</script>
+</body>
+</html>

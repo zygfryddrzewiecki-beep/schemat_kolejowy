@@ -1,0 +1,627 @@
+[
+ {
+  "kod": "Ex01",
+  "kursow": 30,
+  "pociagow": 14,
+  "od": "Warszawa Wschodnia",
+  "do": "Berlin-Charlottenburg",
+  "takze": [
+   "Berlin Hauptbahnhof",
+   "Berlin Gesundbrunnen"
+  ]
+ },
+ {
+  "kod": "Ex02",
+  "kursow": 24,
+  "pociagow": 14,
+  "od": "Wrocław Główny",
+  "do": "Warszawa Wschodnia",
+  "takze": []
+ },
+ {
+  "kod": "Ex03",
+  "kursow": 41,
+  "pociagow": 33,
+  "od": "Gdynia Główna",
+  "do": "Rzeszów Główny",
+  "takze": [
+   "Kraków Główny",
+   "Zakopane",
+   "Warszawa Wschodnia",
+   "Warszawa Zachodnia",
+   "Kołobrzeg"
+  ]
+ },
+ {
+  "kod": "Ex04",
+  "kursow": 20,
+  "pociagow": 10,
+  "od": "Gdynia Główna",
+  "do": "Bielsko-Biała Główna",
+  "takze": [
+   "Warszawa Wschodnia",
+   "Gliwice"
+  ]
+ },
+ {
+  "kod": "Ex11",
+  "kursow": 19,
+  "pociagow": 10,
+  "od": "Warszawa Wschodnia",
+  "do": "Szczecin Główny",
+  "takze": []
+ },
+ {
+  "kod": "P01",
+  "kursow": 24,
+  "pociagow": 8,
+  "od": "Szczecin Główny",
+  "do": "Białystok",
+  "takze": [
+   "Olsztyn Główny",
+   "Gdynia Główna"
+  ]
+ },
+ {
+  "kod": "P03",
+  "kursow": 44,
+  "pociagow": 14,
+  "od": "Gdynia Główna",
+  "do": "Zakopane",
+  "takze": [
+   "Bielsko-Biała Główna",
+   "Wrocław Główny",
+   "Jelenia Góra",
+   "Poznań Główny"
+  ]
+ },
+ {
+  "kod": "P05",
+  "kursow": 11,
+  "pociagow": 8,
+  "od": "Szczecin Główny",
+  "do": "Lublin Główny",
+  "takze": [
+   "Poznań Główny",
+   "Łódź Kaliska",
+   "Kraków Główny"
+  ]
+ },
+ {
+  "kod": "P06",
+  "kursow": 22,
+  "pociagow": 6,
+  "od": "Wrocław Główny",
+  "do": "Białystok",
+  "takze": [
+   "Poznań Główny"
+  ]
+ },
+ {
+  "kod": "P07",
+  "kursow": 31,
+  "pociagow": 10,
+  "od": "Zielona Góra Główna",
+  "do": "Gdynia Główna",
+  "takze": [
+   "Poznań Główny",
+   "Berlin Hauptbahnhof"
+  ]
+ },
+ {
+  "kod": "P10",
+  "kursow": 28,
+  "pociagow": 10,
+  "od": "Przemyśl Główny",
+  "do": "Kołobrzeg",
+  "takze": [
+   "Wrocław Główny",
+   "Poznań Główny",
+   "Kraków Główny"
+  ]
+ },
+ {
+  "kod": "P11",
+  "kursow": 18,
+  "pociagow": 8,
+  "od": "Gdynia Główna",
+  "do": "Bielsko-Biała Główna",
+  "takze": [
+   "Katowice",
+   "Płock"
+  ]
+ },
+ {
+  "kod": "P12",
+  "kursow": 50,
+  "pociagow": 14,
+  "od": "Kraków Główny",
+  "do": "Kołobrzeg",
+  "takze": [
+   "Łódź Fabryczna",
+   "Gdynia Główna",
+   "Warszawa Wschodnia"
+  ]
+ },
+ {
+  "kod": "P13",
+  "kursow": 23,
+  "pociagow": 10,
+  "od": "Szklarska Poręba Górna",
+  "do": "Warszawa Wschodnia",
+  "takze": [
+   "Wrocław Główny",
+   "Jelenia Góra"
+  ]
+ },
+ {
+  "kod": "P15",
+  "kursow": 37,
+  "pociagow": 16,
+  "od": "Warszawa Wschodnia",
+  "do": "Terespol",
+  "takze": []
+ },
+ {
+  "kod": "P16",
+  "kursow": 30,
+  "pociagow": 8,
+  "od": "Olsztyn Główny",
+  "do": "Racibórz",
+  "takze": [
+   "Warszawa Wschodnia",
+   "Bielsko-Biała Główna",
+   "Żywiec",
+   "Warszawa Główna"
+  ]
+ },
+ {
+  "kod": "P18",
+  "kursow": 15,
+  "pociagow": 8,
+  "od": "Wrocław Główny",
+  "do": "Lublin Główny",
+  "takze": [
+   "Kielce Główne"
+  ]
+ },
+ {
+  "kod": "P19",
+  "kursow": 40,
+  "pociagow": 14,
+  "od": "Lublin Główny",
+  "do": "Kraków Główny",
+  "takze": [
+   "Kielce Główne",
+   "Katowice",
+   "Gliwice"
+  ]
+ },
+ {
+  "kod": "P20",
+  "kursow": 31,
+  "pociagow": 4,
+  "od": "Hrubieszów Miasto",
+  "do": "Kraków Główny",
+  "takze": []
+ },
+ {
+  "kod": "P22",
+  "kursow": 39,
+  "pociagow": 8,
+  "od": "Kraków Główny",
+  "do": "Krosno",
+  "takze": [
+   "Zagórz"
+  ]
+ },
+ {
+  "kod": "P24",
+  "kursow": 5,
+  "pociagow": 4,
+  "od": "Kostrzyn",
+  "do": "Gdynia Główna",
+  "takze": [
+   "Gorzów Wielkopolski"
+  ]
+ },
+ {
+  "kod": "P25",
+  "kursow": 4,
+  "pociagow": 4,
+  "od": "Olsztyn Główny",
+  "do": "Białystok",
+  "takze": []
+ },
+ {
+  "kod": "P26",
+  "kursow": 7,
+  "pociagow": 3,
+  "od": "Chełm",
+  "do": "Warszawa Zachodnia",
+  "takze": [
+   "Київ-Пасажирськи",
+   "Warszawa Wschodnia"
+  ]
+ },
+ {
+  "kod": "P29",
+  "kursow": 10,
+  "pociagow": 6,
+  "od": "Zakopane",
+  "do": "Szczecin Główny",
+  "takze": [
+   "Kraków Główny",
+   "Poznań Główny"
+  ]
+ },
+ {
+  "kod": "P30",
+  "kursow": 55,
+  "pociagow": 21,
+  "od": "Białystok",
+  "do": "Zakopane",
+  "takze": [
+   "Kraków Główny",
+   "Krynica-Zdrój",
+   "Warszawa Wschodnia",
+   "Wisła Uzdrowisko",
+   "Vilnius",
+   "Warszawa Główna",
+   "Warszawa Zachodnia"
+  ]
+ },
+ {
+  "kod": "P31",
+  "kursow": 19,
+  "pociagow": 10,
+  "od": "Bydgoszcz Główna",
+  "do": "Zakopane",
+  "takze": [
+   "Szczecin Główny",
+   "Kraków Główny",
+   "Wrocław Główny"
+  ]
+ },
+ {
+  "kod": "P32",
+  "kursow": 8,
+  "pociagow": 8,
+  "od": "Lublin Główny",
+  "do": "Piła Główna",
+  "takze": [
+   "Bydgoszcz Główna"
+  ]
+ },
+ {
+  "kod": "P33",
+  "kursow": 35,
+  "pociagow": 8,
+  "od": "Świnoujście",
+  "do": "Chełm",
+  "takze": [
+   "Szczecin Główny",
+   "Lublin Główny"
+  ]
+ },
+ {
+  "kod": "P34",
+  "kursow": 22,
+  "pociagow": 14,
+  "od": "Szczecin Główny",
+  "do": "Rzeszów Główny",
+  "takze": [
+   "Warszawa Wschodnia",
+   "Piła Główna",
+   "Kołobrzeg",
+   "Bydgoszcz Główna",
+   "Рава-Руська",
+   "Lublin Główny"
+  ]
+ },
+ {
+  "kod": "P40",
+  "kursow": 32,
+  "pociagow": 12,
+  "od": "Ustka",
+  "do": "Przemyśl Główny",
+  "takze": [
+   "Szczecin Główny",
+   "Kraków Główny",
+   "Wrocław Główny"
+  ]
+ },
+ {
+  "kod": "P42",
+  "kursow": 73,
+  "pociagow": 16,
+  "od": "Olsztyn Główny",
+  "do": "Kraków Główny",
+  "takze": [
+   "Warszawa Wschodnia",
+   "Warszawa Zachodnia"
+  ]
+ },
+ {
+  "kod": "P44",
+  "kursow": 15,
+  "pociagow": 10,
+  "od": "Białystok",
+  "do": "Wrocław Główny",
+  "takze": [
+   "Łódź Fabryczna",
+   "Warszawa Centralna",
+   "Warszawa Wschodnia"
+  ]
+ },
+ {
+  "kod": "P45",
+  "kursow": 6,
+  "pociagow": 4,
+  "od": "Warszawa Wschodnia",
+  "do": "Białystok",
+  "takze": []
+ },
+ {
+  "kod": "P46",
+  "kursow": 6,
+  "pociagow": 4,
+  "od": "Hrubieszów Miasto",
+  "do": "Warszawa Wschodnia",
+  "takze": [
+   "Lublin Główny"
+  ]
+ },
+ {
+  "kod": "P47",
+  "kursow": 4,
+  "pociagow": 2,
+  "od": "Kraków Główny",
+  "do": "Gdynia Główna",
+  "takze": []
+ },
+ {
+  "kod": "P54",
+  "kursow": 15,
+  "pociagow": 8,
+  "od": "Przemyśl Główny",
+  "do": "Warszawa Wschodnia",
+  "takze": []
+ },
+ {
+  "kod": "P56",
+  "kursow": 43,
+  "pociagow": 10,
+  "od": "Poznań Główny",
+  "do": "Wien Westbahnhof",
+  "takze": [
+   "Kraków Główny",
+   "Graz Hauptbahnhof",
+   "Wrocław Główny"
+  ]
+ },
+ {
+  "kod": "P80",
+  "kursow": 10,
+  "pociagow": 4,
+  "od": "Jelenia Góra",
+  "do": "Kraków Główny",
+  "takze": []
+ },
+ {
+  "kod": "P81",
+  "kursow": 16,
+  "pociagow": 6,
+  "od": "Szczecin Główny",
+  "do": "Suwałki",
+  "takze": [
+   "Olsztyn Główny",
+   "Gdańsk Główny"
+  ]
+ },
+ {
+  "kod": "P82",
+  "kursow": 32,
+  "pociagow": 16,
+  "od": "Żywiec",
+  "do": "Kraków Główny",
+  "takze": [
+   "Bielsko-Biała Główna"
+  ]
+ },
+ {
+  "kod": "P83",
+  "kursow": 5,
+  "pociagow": 4,
+  "od": "Warszawa Wschodnia",
+  "do": "Zgorzelec",
+  "takze": [
+   "Wrocław Główny"
+  ]
+ },
+ {
+  "kod": "P84",
+  "kursow": 23,
+  "pociagow": 12,
+  "od": "Wrocław Główny",
+  "do": "Olsztyn Główny",
+  "takze": [
+   "Białystok",
+   "Giżycko",
+   "Łódź Fabryczna",
+   "Warszawa Wschodnia"
+  ]
+ },
+ {
+  "kod": "P86",
+  "kursow": 22,
+  "pociagow": 8,
+  "od": "Poznań Główny",
+  "do": "Olsztyn Główny",
+  "takze": []
+ },
+ {
+  "kod": "P89",
+  "kursow": 15,
+  "pociagow": 8,
+  "od": "Kraków Główny",
+  "do": "Poznań Główny",
+  "takze": []
+ },
+ {
+  "kod": "P91",
+  "kursow": 10,
+  "pociagow": 8,
+  "od": "Zakopane",
+  "do": "Gdynia Główna",
+  "takze": [
+   "Kraków Główny",
+   "Łódź Fabryczna"
+  ]
+ },
+ {
+  "kod": "P92",
+  "kursow": 18,
+  "pociagow": 8,
+  "od": "Łódź Fabryczna",
+  "do": "Gdynia Główna",
+  "takze": []
+ },
+ {
+  "kod": "P94",
+  "kursow": 16,
+  "pociagow": 16,
+  "od": "Gorzów Wielkopolski",
+  "do": "Jarocin",
+  "takze": [
+   "Poznań Główny"
+  ]
+ },
+ {
+  "kod": "P95",
+  "kursow": 19,
+  "pociagow": 14,
+  "od": "Warszawa Wschodnia",
+  "do": "Łódź Fabryczna",
+  "takze": [
+   "Warszawa Centralna",
+   "Warszawa Główna"
+  ]
+ },
+ {
+  "kod": "Px04",
+  "kursow": 44,
+  "pociagow": 18,
+  "od": "Vilnius",
+  "do": "Zielona Góra Główna",
+  "takze": [
+   "Warszawa Wschodnia",
+   "Suwałki",
+   "Zbąszynek",
+   "Gorzów Wielkopolski",
+   "Białystok",
+   "Poznań Główny"
+  ]
+ },
+ {
+  "kod": "Px36",
+  "kursow": 5,
+  "pociagow": 4,
+  "od": "Warszawa Wschodnia",
+  "do": "Bydgoszcz Główna",
+  "takze": []
+ },
+ {
+  "kod": "Px51",
+  "kursow": 44,
+  "pociagow": 12,
+  "od": "Szczecin Główny",
+  "do": "Przemyśl Główny",
+  "takze": [
+   "Berlin Hauptbahnhof",
+   "Wrocław Główny",
+   "Zielona Góra Główna",
+   "Kraków Główny"
+  ]
+ },
+ {
+  "kod": "Px52",
+  "kursow": 11,
+  "pociagow": 4,
+  "od": "Leipzig Hauptbahnhof",
+  "do": "Przemyśl Główny",
+  "takze": [
+   "Kraków Główny"
+  ]
+ },
+ {
+  "kod": "Px55",
+  "kursow": 40,
+  "pociagow": 10,
+  "od": "Świnoujście",
+  "do": "Przemyśl Główny",
+  "takze": [
+   "Wrocław Główny",
+   "Szczecin Główny",
+   "Kraków Główny"
+  ]
+ },
+ {
+  "kod": "Px60",
+  "kursow": 24,
+  "pociagow": 8,
+  "od": "Wien Westbahnhof",
+  "do": "Warszawa Wschodnia",
+  "takze": [
+   "Bielsko-Biała Główna",
+   "Kraków Główny"
+  ]
+ },
+ {
+  "kod": "Px61",
+  "kursow": 80,
+  "pociagow": 14,
+  "od": "Budapest-Nyugati",
+  "do": "Warszawa Wschodnia",
+  "takze": [
+   "Praha hlavní nádraží",
+   "Kraków Główny",
+   "Przemyśl Główny",
+   "Bohumín"
+  ]
+ },
+ {
+  "kod": "Px93",
+  "kursow": 34,
+  "pociagow": 12,
+  "od": "Praha hlavní nádraží",
+  "do": "Gdynia Główna",
+  "takze": [
+   "Wrocław Główny"
+  ]
+ },
+ {
+  "kod": "Ua01",
+  "kursow": 36,
+  "pociagow": 9,
+  "od": "Chełm",
+  "do": "Дніпро-Головний",
+  "takze": [
+   "Київ-Пасажирськи",
+   "Харків-Пасажирський",
+   "Warszawa Wschodnia"
+  ]
+ },
+ {
+  "kod": "Ua02",
+  "kursow": 45,
+  "pociagow": 14,
+  "od": "Одеса-Головна",
+  "do": "Przemyśl Główny",
+  "takze": [
+   "Київ-Пасажирськи",
+   "Дніпро-Головний",
+   "Харків-Пасажирський"
+  ]
+ }
+]

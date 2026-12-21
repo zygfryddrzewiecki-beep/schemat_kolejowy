@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schemat połączeń PKP Intercity</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body>
+<div id="uklad">
+  <div id="schemat">Wczytuję schemat…</div>
+  <aside id="panel">
+    <div id="data-wiersz">
+      <button id="wczoraj" title="Poprzedni dzień" aria-label="Poprzedni dzień">‹</button>
+      <input id="data" type="date" aria-label="Data">
+      <button id="jutro" title="Następny dzień" aria-label="Następny dzień">›</button>
+      <button id="dzis">Dziś</button>
+    </div>
+    <div id="data-opis"></div>
+    <div id="wiersz-pomocniczy">
+      <details id="przew">
+        <summary id="przew-opis">Przewoźnicy</summary>
+        <div id="przew-lista"></div>
+      </details>
+      <button id="inne" title="Pociągi, które nie należą do żadnej linii ze schematu">Pociągi bez linii</button>
+    </div>
+    <button id="wroc" hidden>← Wróć</button>
+    <h2 id="tytul">Kliknij stację lub linię na schemacie</h2>
+    <div id="info">Zobaczysz tu odjazdy lub pociągi w wybranym dniu.</div>
+    <div id="chipy"></div>
+    <input id="filtr" type="search" placeholder="Filtry po przecinku: P12, Kraków, Wawel" hidden>
+    <div id="tabela"></div>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script src="wspolne.js"></script>
+<script>
+// ====== USTAWIENIA ======
+const SVG_PLIK = 'schemat.svg';   // Twój schemat z Illustratora
+const ID_GRUPY_STACJI = 'stacje'; // id grupy ze stacjami w SVG
+const ID_GRUPY_LINII = 'linie';   // id grupy z odcinkami linii w SVG
+const MARGINES_STACJI = 1;        // o ile (w jednostkach schematu) linia może być oddalona od stacji i nadal "dotykać"
+const LIMIT_WIERSZY = 400;        // maks. liczba wierszy na liście pociągów bez linii
+// ========================
+
+const NS = 'http://www.w3.org/2000/svg';
+const kontener = document.getElementById('schemat');
+const tytul = document.getElementById('tytul');
+const info = document.getElementById('info');
+const chipy = document.getElementById('chipy');
+const filtr = document.getElementById('filtr');
+const tabela = document.getElementById('tabela');
+const wroc = document.getElementById('wroc');
+const dataInput = document.getElementById('data');
+const dataOpis = document.getElementById('data-opis');
+const przewOpis = document.getElementById('przew-opis');
+const przewLista = document.getElementById('przew-lista');
+
+let nazwy = {};          // id stacji -> ładna nazwa (z stacje.json)
+let wybranaData = null;  // Date (UTC, północ) wybranego dnia
+let przewoznicy = [];    // [{id, nazwa, domyslny, kursow}]
+const wybrani = new Set();   // id wybranych przewoźników
+
+// stan widoku
+let widok = null;        // {typ:'stacja'|'linia'|'inne', ...}
+let kurs = null;         // otwarty szczegół kursu: {kod, idx, dane}
+let zaznaczona = null;   // zaznaczona stacja (lista jej części w SVG)
+
+// elementy schematu
+const RE_LINIA = /^([A-Za-z]+\d+)([a-z]*)$/;   // P12, P12a, Ex03d ...
+const RE_CZESC = /-\d+$/;                      // Kutno-2, Kutno-3 -> części stacji Kutno
+const RE_PLAKIETKA = /^[A-Za-z]{1,2}\d{2,3}$/; // napis na plakietce linii: P12, Ex04, Ua01
+function bazaStacji(id) { return id.replace(RE_CZESC, ''); }
+let stacjeEl = {};       // id stacji -> [elementy SVG] (stacja może mieć kilka części)
+let stacjeBox = [];      // prostokąty części stacji: {id (stacji), x, y, w, h}
+let segmenty = {};       // kod linii -> [elementy odcinków]
+let segStacje = new Map();   // id odcinka -> Set(id stacji, których symbol dotyka odcinek)
+let stacjaLinie = {};    // id stacji -> Set(kody linii dotykających symbolu stacji)
+let warstwa = null;      // <g> na podświetlenia
+let klonyLinii = [], klonyTrasy = [];
+
+
+
+function ustawDate(d) {
+  if (zakresOd && d < zakresOd) d = zakresOd;
+  if (zakresDo && d > zakresDo) d = zakresDo;
+  wybranaData = d;
+  dataInput.value = iso(d);
+  dataOpis.textContent = opisDaty(d) + (zakresOd ? ' · rozkład obejmuje ' +
+    zakresOd.toLocaleDateString('pl-PL', { timeZone: 'UTC' }) + ' – ' +
+    zakresDo.toLocaleDateString('pl-PL', { timeZone: 'UTC' }) : '');
+  rysuj();
+}
+
+function nazwaPrzewoznika(id) { const p = przewoznicy.find(x => x.id === id); return p ? p.nazwa : id; }
+
+
+// ===== filtry (po przecinku) =====
+// Kody linii (P12, Ex04) łączą się spójnikiem "lub"; pozostałe frazy też "lub";
+// między tymi dwiema grupami działa "i". Fraza "bez linii" oznacza pociągi bez linii.
+const RE_KOD = /^[A-Za-z]{1,2}\d{1,3}$/;
+function tokeny() { return filtr.value.split(',').map(s => s.trim()).filter(Boolean); }
+function parsujFiltr() {
+  const linie = [], frazy = [];
+  tokeny().forEach(t => {
+    if (RE_KOD.test(t)) linie.push(t.toLowerCase());
+    else if (norm(t) === 'bez linii') linie.push('');
+    else frazy.push(norm(t));
+  });
+  return { linie: [...new Set(linie)], frazy };
+}
+function pasujeTekst(f, tekst) { return !f.frazy.length || f.frazy.some(x => tekst.includes(x)); }
+function przelaczToken(token) {
+  const lista = tokeny();
+  const i = lista.findIndex(t => norm(t) === norm(token));
+  if (i >= 0) lista.splice(i, 1); else lista.push(token);
+  filtr.value = lista.join(', ');
+  rysuj();
+}
+
+// ===== podświetlenia na schemacie =====
+function klon(seg, klasa) {
+  const c = seg.cloneNode(false);
+  c.removeAttribute('id');
+  c.setAttribute('class', klasa);
+  warstwa.appendChild(c);
+  return c;
+}
+function czyscPodswietlenia() {
+  klonyLinii.forEach(c => c.remove()); klonyLinii = [];
+  klonyTrasy.forEach(c => c.remove()); klonyTrasy = [];
+  Object.values(stacjeEl).forEach(czesci => czesci.forEach(e => e.classList.remove('na-trasie')));
+}
+function podswietlLinie(kod) {
+  (segmenty[kod] || []).forEach(seg => klonyLinii.push(klon(seg, 'pod-linia')));
+}
+// Trasa = stacje, na których zatrzymują się pociągi + odcinki linii, które dotykają co najmniej
+// dwóch z tych stacji (obsługuje rozwidlenia i linie omijające stacje).
+function podswietlTrase(kursy, kod) {
+  const S = new Set();
+  kursy.forEach(k => k.t.forEach(p => { if (stacjeEl[p[0]]) S.add(p[0]); }));
+  S.forEach(id => stacjeEl[id].forEach(e => e.classList.add('na-trasie')));
+  (segmenty[kod] || []).forEach(seg => {
+    const naOdcinku = segStacje.get(seg.id) || new Set();
+    let ile = 0;
+    naOdcinku.forEach(id => { if (S.has(id)) ile++; });
+    if (ile >= 2 || (naOdcinku.size === 1 && ile === 1)) klonyTrasy.push(klon(seg, 'pod-trasa'));
+  });
+}
+function odswiezPodswietlenie() {
+  czyscPodswietlenia();
+  if (!widok) return;
+  const kodLinii = kurs ? kurs.kod : (widok.typ === 'linia' ? widok.kod : '');
+  if (kodLinii) podswietlLinie(kodLinii);
+  if (kurs) {
+    podswietlTrase([kurs.dane], kurs.kod);
+  } else if (widok.typ === 'linia' && widok.widoczne && widok.widoczne.length) {
+    podswietlTrase(widok.widoczne, widok.kod);   // trasy pociągów wybranych filtrem
+  }
+}
+
+// ===== widoki panelu =====
+function odznaczStacje() {
+  if (zaznaczona) zaznaczona.forEach(e => e.classList.remove('wybrana'));
+  zaznaczona = null;
+}
+function resetPanelu(tytulTekst) {
+  kurs = null;
+  tytul.textContent = tytulTekst;
+  info.textContent = 'Wczytuję…';
+  chipy.replaceChildren(); tabela.replaceChildren();
+  filtr.value = ''; filtr.hidden = true; wroc.hidden = true;
+}
+
+async function pokazStacje(hit) {
+  const id = hit.dataset.id;
+  odznaczStacje();
+  hit._els.forEach(e => e.classList.add('wybrana'));
+  zaznaczona = hit._els;
+  widok = { typ: 'stacja', id, hit, nazwa: nazwy[id] || id.replace(/_/g, ' '), odjazdy: [], linie: new Set(), brak: false };
+  resetPanelu(widok.nazwa);
+  odswiezPodswietlenie();
+  const moj = widok;
+  if (!wybrani.size) {
+    moj.brak = true;
+    info.textContent = 'Wybierz przynajmniej jednego przewoźnika.';
+    return;
+  }
+  const wyniki = await Promise.all([...wybrani].map(p =>
+    wczytajPlik(encodeURIComponent(p) + '/' + encodeURIComponent(id) + '.json').then(d => ({ p, d }))));
+  if (widok !== moj) return;           // w międzyczasie wybrano coś innego
+  let jakies = false;
+  wyniki.forEach(({ p, d }) => {
+    if (!d) return;
+    jakies = true;
+    if (d.nazwa) moj.nazwa = d.nazwa;
+    (d.linie || []).forEach(l => moj.linie.add(l));
+    d.odjazdy.forEach(o => { o.p = p; moj.odjazdy.push(o); });
+  });
+  if (!jakies) {
+    moj.brak = true;
+    info.textContent = 'Brak odjazdów z tej stacji (wybranych przewoźników) w obecnym rozkładzie jazdy.';
+    rysuj();
+    return;
+  }
+  rysuj();
+}
+
+async function pokazLinie(kod) {
+  odznaczStacje();
+  widok = { typ: 'linia', kod, dane: null, brak: false, widoczne: [] };
+  resetPanelu('Linia ' + kod);
+  odswiezPodswietlenie();
+  const moj = widok;
+  const dane = await wczytajKursy(kod, '');
+  if (widok !== moj) return;
+  if (!dane) {
+    moj.brak = true;
+    info.textContent = 'Brak kursów tej linii w danych rozkładowych.';
+    rysuj();
+    return;
+  }
+  moj.dane = dane;
+  rysuj();
+}
+
+async function pokazInne() {
+  odznaczStacje();
+  widok = { typ: 'inne', kursy: [], brak: false };
+  resetPanelu('Pociągi bez linii');
+  odswiezPodswietlenie();
+  const moj = widok;
+  if (!wybrani.size) {
+    moj.brak = true;
+    info.textContent = 'Wybierz przewoźnika (lista „Przewoźnicy"), a wczytam jego pociągi.';
+    return;
+  }
+  info.textContent = 'Wczytuję pociągi (' + [...wybrani].map(nazwaPrzewoznika).join(', ') + ')…';
+  const wyniki = await Promise.all([...wybrani].map(p => wczytajKursy('', p).then(d => ({ p, d }))));
+  if (widok !== moj) return;
+  wyniki.forEach(({ p, d }) => {
+    if (!d) return;
+    Object.entries(d.kursy).forEach(([idx, v]) => moj.kursy.push({ idx, przew: p, ...v, nazwaPociagu: v.p }));
+  });
+  if (!moj.kursy.length) {
+    moj.brak = true;
+    info.textContent = 'Wybrani przewoźnicy nie mają pociągów bez linii.';
+    return;
+  }
+  rysuj();
+}
+
+async function pokazKurs(kod, idx, przewId) {
+  const dane = await wczytajKursy(kod, przewId);
+  if (!dane || !dane.kursy[idx]) return;
+  kurs = { kod, idx, dane: dane.kursy[idx] };
+  rysuj();
+}
+
+wroc.addEventListener('click', () => { kurs = null; rysuj(); });
+filtr.addEventListener('input', rysuj);
+document.getElementById('inne').addEventListener('click', pokazInne);
+
+function rysuj() {
+  if (!widok || !wybranaData) return;
+  if (widok.brak) { odswiezPodswietlenie(); return; }
+  if (kurs) rysujKurs();
+  else if (widok.typ === 'stacja') rysujStacje();
+  else if (widok.typ === 'linia') rysujLinie();
+  else rysujInne();
+  odswiezPodswietlenie();
+}
+
+// Dzieli wiersze (już posortowane wg godziny) na dwa przeciwne kierunki
+function podzielKierunki(wiersze, dd, cel) {
+  const m = new Map();
+  wiersze.forEach(w => { const d = dd(w) || 0; if (!m.has(d)) m.set(d, []); m.get(d).push(w); });
+  return [...m.entries()].map(([d, lista]) => {
+    const licz = {};
+    lista.forEach(w => { const n = cel(w); if (n) licz[n] = (licz[n] || 0) + 1; });
+    const top = Object.entries(licz).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]).join(', ');
+    return { d, wiersze: lista, opis: d === 0 ? 'Kierunek nieokreślony' : 'W stronę: ' + top };
+  });
+}
+function naglowekGrupy(opis, ile) {
+  const n = komorka('div', opis, 'sekcja');
+  n.appendChild(male(ile + ' ' + odmiana(ile)));
+  return n;
+}
+
+function tabelaOdjazdow(wiersze) {
+  const wieluPrzewoznikow = wybrani.size > 1;
+  const wieleStacji = new Set(widok.odjazdy.map(o => o.stacja)).size > 1;
+  const t = document.createElement('table');
+  wiersze.forEach(o => {
+    const w = document.createElement('tr');
+    w.className = 'klik';
+    w.title = 'Pokaż trasę pociągu';
+    w.addEventListener('click', () => pokazKurs(o.l || '', o.k, o.p));
+    w.appendChild(komorka('td', o.godzina, 'godz'));
+    const p = komorka('td', o.pociag);
+    if (!o.l && wieluPrzewoznikow) p.appendChild(male(nazwaPrzewoznika(o.p)));
+    else if (o.l && !o.pociag.includes(o.l)) p.appendChild(male('linia ' + o.l));
+    w.appendChild(p);
+    const k = komorka('td', o.kierunek);
+    if (wieleStacji && o.stacja) k.appendChild(male('odj. ze stacji: ' + o.stacja));
+    w.appendChild(k);
+    t.appendChild(w);
+  });
+  return t;
+}
+
+function rysujStacje() {
+  wroc.hidden = true;
+  tytul.textContent = widok.nazwa;
+  filtr.hidden = false;
+  const f = parsujFiltr();
+
+  // żetony linii: filtry (linie, na których według GTFS pociągi zatrzymują się na tej stacji)
+  chipy.replaceChildren();
+  const kody = Array.from(widok.linie).sort((a, b) => a.localeCompare(b, 'pl', { numeric: true }));
+  if (widok.odjazdy.some(o => !o.l)) kody.push('bez linii');
+  kody.forEach(kod => {
+    const aktywny = f.linie.includes(kod === 'bez linii' ? '' : kod.toLowerCase());
+    const b = komorka('button', kod, 'chip' + (aktywny ? ' aktywny' : ''));
+    b.title = (aktywny ? 'Wyłącz filtr ' : 'Filtruj: ') + kod;
+    b.addEventListener('click', () => przelaczToken(kod));
+    chipy.appendChild(b);
+  });
+
+  // odjazdy po północy (godz. >= 24:00 w GTFS) należą do doby poprzedniej
+  const wczoraj = new Date(wybranaData.getTime() - DOBA);
+  const naDzien = widok.odjazdy
+    .filter(o => aktywna(o.s, o.n ? wczoraj : wybranaData))
+    .sort((a, b) => (a.godzina < b.godzina ? -1 : a.godzina > b.godzina ? 1 : 0));
+  const wybrane = naDzien.filter(o => {
+    if (f.linie.length && !f.linie.includes((o.l || '').toLowerCase())) return false;
+    o._s = o._s || norm(o.pociag + ' ' + o.kierunek + ' ' + (o.stacja || '') + ' ' + (o.l || ''));
+    return pasujeTekst(f, o._s);
+  });
+  const filtrowane = f.linie.length || f.frazy.length;
+  info.textContent = filtrowane
+    ? wybrane.length + ' z ' + naDzien.length + ' odjazdów tego dnia'
+    : naDzien.length + ' odjazdów tego dnia';
+
+  const kon = document.createElement('div');
+  if (!naDzien.length) {
+    kon.appendChild(komorka('p', 'Tego dnia nie ma odjazdów z tej stacji.', 'uwaga'));
+  } else if (!wybrane.length) {
+    kon.appendChild(komorka('p', 'Brak wyników dla tych filtrów.', 'uwaga'));
+  } else if (f.linie.length) {
+    // wybrane linie: osobna sekcja dla każdej, w niej dwa przeciwne kierunki
+    f.linie.forEach(kodMale => {
+      const wiersze = wybrane.filter(o => (o.l || '').toLowerCase() === kodMale);
+      const kodNazwa = kodMale ? (Array.from(widok.linie).find(l => l.toLowerCase() === kodMale) || kodMale) : '';
+      kon.appendChild(komorka('div', kodMale ? 'Linia ' + kodNazwa : 'Pociągi bez linii', 'sekcja linia'));
+      if (!wiersze.length) { kon.appendChild(komorka('p', 'Brak takich odjazdów tego dnia.', 'uwaga')); return; }
+      const grupy = podzielKierunki(wiersze, o => o.d, o => o.kierunek);
+      if (grupy.length === 1 && grupy[0].d === 0) { kon.appendChild(tabelaOdjazdow(wiersze)); return; }
+      grupy.forEach(g => { kon.appendChild(naglowekGrupy(g.opis, g.wiersze.length)); kon.appendChild(tabelaOdjazdow(g.wiersze)); });
+    });
+  } else {
+    kon.appendChild(tabelaOdjazdow(wybrane));
+  }
+  tabela.replaceChildren(kon);
+}
+
+function wierszeKursow(kursy, pokazPrzewoznika) {
+  const t = document.createElement('table');
+  kursy.forEach(k => {
+    const pocz = k.t[0], koniec = k.t[k.t.length - 1];
+    const w = document.createElement('tr');
+    w.className = 'klik';
+    w.addEventListener('click', () => pokazKurs(widok.kod || '', k.idx, k.przew));
+    w.appendChild(komorka('td', fmtCzas(pocz[3] || pocz[2]), 'godz'));
+    const p = komorka('td', k.nazwaPociagu);
+    p.appendChild(male(pocz[1] + ' → ' + koniec[1] + ' (przyj. ' + fmtCzas(koniec[2] || koniec[3]) + ')'));
+    if (pokazPrzewoznika) p.appendChild(male(nazwaPrzewoznika(k.przew)));
+    w.appendChild(p);
+    t.appendChild(w);
+  });
+  return t;
+}
+function dlaWidokuKursow(idx, v, przew) {
+  return { idx, przew, ...v, nazwaPociagu: v.p, _s: norm(v.p + ' ' + v.t.map(p => p[1]).join(' ')) };
+}
+function poCzasie(a, b) { return (a.t[0][3] || a.t[0][2]).localeCompare(b.t[0][3] || b.t[0][2]); }
+
+function rysujLinie() {
+  wroc.hidden = true;
+  chipy.replaceChildren();
+  filtr.hidden = false;
+  tytul.textContent = 'Linia ' + widok.kod;
+  const f = parsujFiltr();
+
+  const kursy = Object.entries(widok.dane.kursy)
+    .filter(([, v]) => aktywna(v.s, wybranaData))
+    .map(([idx, v]) => dlaWidokuKursow(idx, v, ''))
+    .sort(poCzasie);
+  const widoczne = kursy.filter(k => pasujeTekst(f, k._s));
+  widok.widoczne = f.frazy.length ? widoczne : [];   // trasy podświetlamy tylko, gdy jest filtr
+
+  info.textContent = (f.frazy.length ? widoczne.length + ' z ' + kursy.length : kursy.length) +
+    ' ' + odmiana(kursy.length) + ' tego dnia';
+
+  const kon = document.createElement('div');
+  if (!kursy.length) kon.appendChild(komorka('p', 'W wybranym dniu nie ma kursów tej linii.', 'uwaga'));
+  else if (!widoczne.length) kon.appendChild(komorka('p', 'Brak wyników dla tych filtrów.', 'uwaga'));
+  else {
+    podzielKierunki(widoczne, k => k.d, k => k.t[k.t.length - 1][1]).forEach(g => {
+      kon.appendChild(naglowekGrupy(g.opis, g.wiersze.length));
+      kon.appendChild(wierszeKursow(g.wiersze, false));
+    });
+  }
+  tabela.replaceChildren(kon);
+}
+
+function rysujInne() {
+  wroc.hidden = true;
+  chipy.replaceChildren();
+  filtr.hidden = false;
+  tytul.textContent = 'Pociągi bez linii';
+  const f = parsujFiltr();
+
+  const kursy = widok.kursy
+    .filter(k => aktywna(k.s, wybranaData))
+    .map(k => ({ ...k, _s: norm(k.p + ' ' + k.t.map(p => p[1]).join(' ')) }))
+    .sort(poCzasie);
+  const widoczne = kursy.filter(k => pasujeTekst(f, k._s));
+  info.textContent = (f.frazy.length ? widoczne.length + ' z ' + kursy.length : kursy.length) +
+    ' ' + odmiana(kursy.length) + ' tego dnia (' + [...wybrani].map(nazwaPrzewoznika).join(', ') + ')';
+
+  const kon = document.createElement('div');
+  if (!widoczne.length) {
+    kon.appendChild(komorka('p', kursy.length ? 'Brak wyników dla tych filtrów.' : 'W wybranym dniu nie ma takich pociągów.', 'uwaga'));
+  } else {
+    const t = wierszeKursow(widoczne.slice(0, LIMIT_WIERSZY).map(k => ({ ...k, nazwaPociagu: k.nazwaPociagu })), wybrani.size > 1);
+    kon.appendChild(t);
+    if (widoczne.length > LIMIT_WIERSZY) {
+      kon.appendChild(komorka('p', 'Pokazano ' + LIMIT_WIERSZY + ' z ' + widoczne.length + ' pociągów. Zawęź wyniki filtrem (np. nazwa stacji).', 'uwaga'));
+    }
+  }
+  tabela.replaceChildren(kon);
+}
+
+
+function rysujKurs() {
+  wroc.hidden = false;
+  filtr.hidden = true;
+  chipy.replaceChildren();
+  const d = kurs.dane;
+  tytul.textContent = d.p;
+  info.textContent = aktywna(d.s, wybranaData)
+    ? 'Kursuje w wybranym dniu.'
+    : 'W wybranym dniu ten pociąg nie kursuje (trasa pokazana poglądowo).';
+
+  const st = statystykiKursu(d);
+  const przyblizone = d.g === 0;
+  const podsumowanie = document.createElement('div');
+  podsumowanie.className = 'podsumowanie';
+  const linia = tekst => podsumowanie.appendChild(komorka('div', tekst));
+  if (st && st.km != null) {
+    linia('Długość trasy: ' + (przyblizone ? '~' : '') + liczbaPl(st.km, 1) + ' km (' +
+          (przyblizone ? 'w linii prostej między stacjami, przybliżone' : 'wg dokładnej geometrii trasy') + ')');
+    if (st.czas != null && st.handlowa != null) {
+      linia('Czas przejazdu: ' + Math.floor(st.czas / 60) + ' h ' + String(st.czas % 60).padStart(2, '0') +
+            ' min · prędkość handlowa: ' + (przyblizone ? '~' : '') + liczbaPl(st.handlowa, 0) + ' km/h');
+    }
+    if (st.najszybszy) {
+      linia('Najwyższa prędkość między stacjami: ' + (przyblizone ? '~' : '') + liczbaPl(st.najszybszy.v, 0) +
+            ' km/h (' + d.t[st.najszybszy.i - 1][1] + ' → ' + d.t[st.najszybszy.i][1] + ')');
+    }
+  }
+  if (d.tb) linia('Tabor: ' + d.tb);
+
+  const t = document.createElement('table');
+  const naglowek = document.createElement('tr');
+  (st ? ['Stacja', 'Przyj.', 'Odj.', 'km', 'km/h'] : ['Stacja', 'Przyj.', 'Odj.'])
+    .forEach(n => naglowek.appendChild(komorka('th', n)));
+  t.appendChild(naglowek);
+  d.t.forEach((p, i) => {
+    const w = document.createElement('tr');
+    if (st && st.najszybszy && st.najszybszy.i === i) w.className = 'najszybszy';
+    const poza = !stacjeEl[p[0]];
+    const c = komorka('td', p[1], poza ? 'szary' : '');
+    if (poza) c.title = 'Ta stacja nie jest narysowana na schemacie';
+    w.appendChild(c);
+    w.appendChild(komorka('td', fmtCzas(p[2]), 'godz'));
+    w.appendChild(komorka('td', fmtCzas(p[3]), 'godz'));
+    if (st) {
+      const o = st.odcinki[i];
+      w.appendChild(komorka('td', o && o.km != null ? (przyblizone ? '~' : '') + liczbaPl(o.km, 1) : '', 'liczba'));
+      w.appendChild(komorka('td', o && o.v != null ? (przyblizone ? '~' : '') + liczbaPl(o.v, 0) : (o ? '–' : ''), 'liczba'));
+    }
+    t.appendChild(w);
+  });
+  tabela.replaceChildren(podsumowanie, t);
+}
+
+// ===== przewoźnicy =====
+function opisPrzewoznikow() {
+  const n = [...wybrani].map(nazwaPrzewoznika);
+  przewOpis.textContent = 'Przewoźnicy: ' + (n.length ? n.join(', ') : 'nie wybrano');
+}
+function zbudujPrzewoznikow(lista) {
+  przewoznicy = lista;
+  lista.filter(p => p.domyslny).forEach(p => wybrani.add(p.id));
+  if (!wybrani.size && lista[0]) wybrani.add(lista[0].id);
+  przewLista.replaceChildren();
+  lista.forEach(p => {
+    const l = document.createElement('label');
+    const c = document.createElement('input');
+    c.type = 'checkbox';
+    c.checked = wybrani.has(p.id);
+    c.addEventListener('change', () => {
+      if (c.checked) wybrani.add(p.id); else wybrani.delete(p.id);
+      opisPrzewoznikow();
+      if (widok && widok.typ === 'stacja') pokazStacje(widok.hit);
+      else if (widok && widok.typ === 'inne') pokazInne();
+    });
+    l.append(c, ' ' + p.nazwa + ' (' + p.kursow + ')');
+    przewLista.appendChild(l);
+  });
+  opisPrzewoznikow();
+}
+
+// ===== wybór daty =====
+dataInput.addEventListener('change', () => { if (dataInput.value) ustawDate(zIso(dataInput.value)); });
+document.getElementById('wczoraj').addEventListener('click', () => ustawDate(new Date(wybranaData.getTime() - DOBA)));
+document.getElementById('jutro').addEventListener('click', () => ustawDate(new Date(wybranaData.getTime() + DOBA)));
+document.getElementById('dzis').addEventListener('click', () => ustawDate(dzis()));
+
+// ===== przygotowanie schematu =====
+function przygotujStacje(svg) {
+  // Wokół każdej części stacji dodajemy niewidoczne, większe pole kliknięcia.
+  // Części o id Kutno, Kutno-2, Kutno-3 tworzą jedną stację "Kutno".
+  const PAD = 8;
+  const ksztalty = 'rect,circle,ellipse,path,polygon,polyline,line,g';
+  svg.querySelectorAll('#' + ID_GRUPY_STACJI + ' [id]').forEach(el => {
+    if (!el.matches(ksztalty)) return;
+    const baza = bazaStacji(el.id);
+    const czesci = (stacjeEl[baza] = stacjeEl[baza] || []);
+    czesci.push(el);
+    const b = el.getBBox();
+    stacjeBox.push({ id: baza, x: b.x, y: b.y, w: b.width, h: b.height });
+    const hit = document.createElementNS(NS, 'rect');
+    hit.setAttribute('x', b.x - PAD);
+    hit.setAttribute('y', b.y - PAD);
+    hit.setAttribute('width', b.width + 2 * PAD);
+    hit.setAttribute('height', b.height + 2 * PAD);
+    hit.setAttribute('class', 'hit');
+    const tr = el.getAttribute('transform');
+    if (tr) hit.setAttribute('transform', tr);
+    hit.dataset.id = baza;
+    hit._els = czesci;
+    el.parentNode.insertBefore(hit, el.nextSibling);
+  });
+}
+
+// Plakietki z nazwami linii (kolorowy prostokąt + napis, np. "P12"): kliknięcie działa
+// jak kliknięcie w linię. Rozpoznajemy je po napisie, id nie są potrzebne.
+function przygotujPlakietki(svg) {
+  const PAD = 1;
+  svg.querySelectorAll('text').forEach(t => {
+    const napis = t.textContent.trim();
+    if (!RE_PLAKIETKA.test(napis)) return;
+    let ref = t.previousElementSibling;                 // tło plakietki: prostokąt tuż przed napisem
+    if (!(ref && ref.tagName.toLowerCase() === 'rect')) ref = t;
+    const b = ref.getBBox();
+    const hit = document.createElementNS(NS, 'rect');
+    hit.setAttribute('x', b.x - PAD);
+    hit.setAttribute('y', b.y - PAD);
+    hit.setAttribute('width', b.width + 2 * PAD);
+    hit.setAttribute('height', b.height + 2 * PAD);
+    hit.setAttribute('class', 'hit-plakietka');
+    const tr = ref.getAttribute('transform');
+    if (tr) hit.setAttribute('transform', tr);
+    hit.dataset.kod = napis[0].toUpperCase() + napis.slice(1).toLowerCase();
+    t.parentNode.insertBefore(hit, t.nextSibling);
+  });
+}
+
+function przygotujLinie(svg) {
+  // Odcinki linii: id typu P12, P12a, Ex03d -> linia P12 / Ex03 (litery = odnogi i odcinki)
+  const grupa = svg.querySelector('#' + ID_GRUPY_LINII);
+  if (!grupa) return;
+  grupa.querySelectorAll('[id]').forEach(e => {
+    if (!e.matches('path,polyline,line,polygon')) return;
+    const m = RE_LINIA.exec(e.id);
+    if (!m) return;
+    const kod = m[1];
+    (segmenty[kod] = segmenty[kod] || []).push(e);
+    const hit = e.cloneNode(false);           // niewidoczna, szersza kopia do klikania
+    hit.removeAttribute('id');
+    hit.setAttribute('class', 'hit-linia');
+    hit.dataset.kod = kod;
+    hit._seg = e;
+    e.parentNode.insertBefore(hit, e.nextSibling);
+  });
+}
+
+// Które stacje dotyka który odcinek linii: próbkujemy punkty wzdłuż odcinka
+// i sprawdzamy, czy wpadają w prostokąt stacji (z marginesem MARGINES_STACJI).
+// Linia, która omija stację w pewnej odległości, nie jest uznana za zatrzymującą się.
+function policzOdcinki() {
+  const PAD = MARGINES_STACJI, KROK = 2;
+  const boxy = stacjeBox;
+  Object.keys(segmenty).forEach(kod => segmenty[kod].forEach(seg => {
+    const zbior = new Set();
+    const sprawdz = p => {
+      for (const b of boxy) {
+        if (!zbior.has(b.id) && p.x >= b.x - PAD && p.x <= b.x + b.w + PAD &&
+            p.y >= b.y - PAD && p.y <= b.y + b.h + PAD) zbior.add(b.id);
+      }
+    };
+    const dl = seg.getTotalLength();
+    seg._pkt = [];
+    for (let l = 0; l < dl; l += KROK) { const p = seg.getPointAtLength(l); seg._pkt.push(p); sprawdz(p); }
+    const koniec = seg.getPointAtLength(dl);
+    seg._pkt.push(koniec);
+    sprawdz(koniec);
+    segStacje.set(seg.id, zbior);
+    zbior.forEach(id => (stacjaLinie[id] = stacjaLinie[id] || new Set()).add(kod));
+  }));
+}
+
+function przygotujWarstwe(svg) {
+  warstwa = document.createElementNS(NS, 'g');
+  warstwa.setAttribute('id', 'warstwa-podswietlenia');
+  const st = svg.querySelector('#' + ID_GRUPY_STACJI);
+  if (st && st.parentNode) st.parentNode.insertBefore(warstwa, st);   // nad liniami, pod stacjami
+  else svg.appendChild(warstwa);
+}
+
+// Co jest pod kursorem: stacja ma pierwszeństwo przed linią
+function cel(e) {
+  const lista = document.elementsFromPoint(e.clientX, e.clientY);
+  const st = lista.find(x => x.classList && x.classList.contains('hit'));
+  if (st) return { typ: 'stacja', hit: st };
+  const pl = lista.find(x => x.classList && x.classList.contains('hit-plakietka'));
+  if (pl) return { typ: 'linia', kod: pl.dataset.kod };
+  const li = najblizszaLinia(lista, e);
+  if (li) return { typ: 'linia', kod: li.dataset.kod };
+  return null;
+}
+
+// Gdy pod kursorem jest kilka blisko leżących linii, wybieramy najbliższą
+function najblizszaLinia(lista, e) {
+  const kand = lista.filter(x => x.classList && x.classList.contains('hit-linia'));
+  if (kand.length <= 1) return kand[0] || null;
+  let najlepsza = null, najmniejsza = Infinity;
+  kand.forEach(h => {
+    const m = h._seg.getScreenCTM();
+    if (!m) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    (h._seg._pkt || []).forEach(q => {
+      const d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y);
+      if (d < najmniejsza) { najmniejsza = d; najlepsza = h; }
+    });
+  });
+  return najlepsza || kand[0];
+}
+
+function obslugaMyszy(svg) {
+  // kliknięcie (z ochroną przed „kliknięciem" po przeciąganiu mapy)
+  let start = null;
+  svg.addEventListener('mousedown', e => { start = [e.clientX, e.clientY]; });
+  svg.addEventListener('click', e => {
+    if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5) return;
+    const c = cel(e);
+    if (!c) return;
+    if (c.typ === 'stacja') pokazStacje(c.hit); else pokazLinie(c.kod);
+  });
+
+  // podświetlenie stacji po najechaniu myszką + kursor
+  let najechana = null;
+  svg.addEventListener('mousemove', e => {
+    const c = cel(e);
+    const els = c && c.typ === 'stacja' ? c.hit._els : null;
+    if (els !== najechana) {
+      if (najechana) najechana.forEach(x => x.classList.remove('najechana'));
+      if (els) els.forEach(x => x.classList.add('najechana'));
+      najechana = els;
+    }
+    svg.style.cursor = c ? 'pointer' : '';
+  });
+  svg.addEventListener('mouseleave', () => {
+    if (najechana) najechana.forEach(x => x.classList.remove('najechana'));
+    najechana = null;
+  });
+}
+
+// ===== diagnostyka schematu: dodaj ?diagnoza do adresu strony =====
+// Porównuje, na których stacjach linie zatrzymują się według GTFS i na których symbole stacji
+// dotykają odcinki linii na schemacie. W nawiasach: liczba odjazdów danej linii z tej stacji.
+// Rzadkie rozbieżności (mniej niż "min" odjazdów, domyślnie 3) są ukrywane: ?diagnoza&min=1 pokaże wszystkie.
+async function diagnoza() {
+  const MIN = Math.max(0, parseInt(new URLSearchParams(location.search).get('min') || '3', 10));
+  const dom = przewoznicy.find(p => p.domyslny) || przewoznicy[0];
+  const ids = Object.keys(stacjeEl);
+  tytul.textContent = 'Diagnoza schematu';
+  info.textContent = 'Sprawdzam ' + ids.length + ' stacji…';
+  const dane = await Promise.all(ids.map(id => wczytajPlik(encodeURIComponent(dom.id) + '/' + encodeURIComponent(id) + '.json')));
+  const ile = {};                  // stacja -> {linia: liczba odjazdów}
+  const stacjeLiniiWDanych = {};   // linia -> liczba stacji ze schematu, na których występuje
+  ids.forEach((id, i) => {
+    const licz = {};
+    if (dane[i]) {
+      (dane[i].linie || []).forEach(l => { licz[l] = 0; });
+      dane[i].odjazdy.forEach(o => { if (o.l) licz[o.l] = (licz[o.l] || 0) + 1; });
+    }
+    ile[id] = licz;
+    Object.keys(licz).forEach(l => { stacjeLiniiWDanych[l] = (stacjeLiniiWDanych[l] || 0) + 1; });
+  });
+  const nazwa = id => nazwy[id] || id;
+  const brakDotyku = [], nadmiar = [], bezDanych = [];
+  let ukryte = 0;
+  ids.forEach((id, i) => {
+    const geo = stacjaLinie[id] || new Set();
+    if (!dane[i]) bezDanych.push(id);
+    Object.entries(ile[id]).forEach(([l, n]) => {
+      if (!segmenty[l] || geo.has(l)) return;
+      const ilosc = n || 1;                       // 0 = stacja końcowa (same przyjazdy)
+      if (ilosc < MIN) ukryte++; else brakDotyku.push({ n: ilosc, t: nazwa(id) + ': ' + l + ' (' + ilosc + ')' });
+    });
+    geo.forEach(l => { if (stacjeLiniiWDanych[l] && ile[id][l] === undefined) nadmiar.push(nazwa(id) + ': ' + l); });
+  });
+  brakDotyku.sort((a, b) => b.n - a.n);
+  const bezOdcinkow = Object.keys(stacjeLiniiWDanych).filter(l => !segmenty[l])
+    .sort((a, b) => a.localeCompare(b, 'pl', { numeric: true }))
+    .map(l => l + ' (występuje na ' + stacjeLiniiWDanych[l] + ' stacjach ze schematu)');
+
+  const kon = document.createElement('div');
+  kon.className = 'diag';
+  const sekcja = (naglowek, opis, lista) => {
+    kon.appendChild(komorka('h3', naglowek + ' (' + lista.length + ')'));
+    kon.appendChild(komorka('p', opis, 'uwaga'));
+    const ul = document.createElement('ul');
+    (lista.length ? lista : ['brak']).forEach(x => ul.appendChild(komorka('li', x)));
+    kon.appendChild(ul);
+  };
+  sekcja('Linia zatrzymuje się według GTFS, a odcinek NIE dotyka symbolu stacji',
+    'Najważniejsze na górze (w nawiasie liczba odjazdów). Ukryto ' + ukryte + ' rzadkich (poniżej ' + MIN +
+    ' odjazdów); zmień próg w adresie, np. ?diagnoza&min=1.', brakDotyku.map(x => x.t));
+  sekcja('Odcinek dotyka symbolu stacji, a GTFS nie ma tam zatrzymań tej linii',
+    'Linia przechodzi przez symbol stacji, ale pociągi tej linii się tam nie zatrzymują. Możliwe, że linia powinna ją tylko ominąć.', nadmiar);
+  sekcja('Stacje ze schematu bez danych PKP IC',
+    'Brak pliku ze stacją o takim id. Sprawdź pisownię id albo raport skryptu (podpowiedzi „może: …"). Części stacji (np. Kutno-2) liczą się razem z Kutnem.',
+    bezDanych.map(nazwa));
+  sekcja('Linie z danych bez narysowanego odcinka na schemacie',
+    'Pociągi tych linii zatrzymują się na stacjach ze schematu, ale w grupie „linie" nie ma odcinka, którego id zaczyna się od ich kodu ' +
+    '(np. Px36 albo Px36a). Wielkość liter ma znaczenie. Nie trzeba ich dorysowywać: ich pociągi są i tak widoczne na listach stacji.', bezOdcinkow);
+  info.textContent = 'Wyniki poniżej i w konsoli przeglądarki (F12).';
+  tabela.replaceChildren(kon);
+  console.log('DIAGNOZA', { brakDotyku, nadmiar, bezDanych, bezOdcinkow, ukryte });
+}
+
+async function start() {
+  try {
+    const [tekstSvg, n, sr, przew] = await Promise.all([
+      fetch(SVG_PLIK).then(r => { if (!r.ok) throw new Error('nie znaleziono ' + SVG_PLIK); return r.text(); }),
+      wczytajPlik('stacje.json').then(x => x || {}),
+      wczytajPlik('services.json'),
+      wczytajPlik('przewoznicy.json')
+    ]);
+    if (!sr) throw new Error('nie znaleziono ' + FOLDER_JSON + 'services.json');
+    if (!przew) throw new Error('nie znaleziono ' + FOLDER_JSON + 'przewoznicy.json');
+    nazwy = n;
+    zbudujPrzewoznikow(przew);
+
+    przygotujSerwisy(sr);
+    if (zakresOd) {
+      dataInput.min = sr.zakres[0];
+      dataInput.max = sr.zakres[1];
+    }
+
+    const dok = new DOMParser().parseFromString(tekstSvg, 'image/svg+xml');
+    if (dok.querySelector('parsererror')) throw new Error('plik SVG jest uszkodzony');
+    const svg = document.importNode(dok.documentElement, true);
+
+    if (!svg.getAttribute('viewBox')) {
+      const w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
+      if (w && h) svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    }
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
+
+    kontener.replaceChildren(svg);
+    przygotujWarstwe(svg);
+    przygotujStacje(svg);
+    przygotujLinie(svg);
+    przygotujPlakietki(svg);
+    policzOdcinki();
+    obslugaMyszy(svg);
+
+    if (window.svgPanZoom) {
+      svgPanZoom(svg, {
+        zoomEnabled: true, controlIconsEnabled: true, fit: true, center: true,
+        minZoom: 0.5, maxZoom: 12, dblClickZoomEnabled: false
+      });
+    }
+    ustawDate(dzis());
+    if (new URLSearchParams(location.search).has('diagnoza')) diagnoza();
+  } catch (e) {
+    kontener.textContent = 'Nie udało się wczytać strony: ' + e.message +
+      '. Jeśli brakuje plików w folderze wyników, uruchom ponownie skrypt gtfs_na_json.py. ' +
+      'Stronę otwieraj przez serwer (http://localhost:8000), a nie dwuklikiem na plik.';
+  }
+}
+start();
+</script>
+</body>
+</html>

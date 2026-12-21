@@ -1,0 +1,93 @@
+[
+ {
+  "id": "IC",
+  "nazwa": "PKP Intercity",
+  "domyslny": true,
+  "kursow": 1558,
+  "bez_linii": 73
+ },
+ {
+  "id": "PR",
+  "nazwa": "PolRegio",
+  "domyslny": false,
+  "kursow": 4848,
+  "bez_linii": 4848
+ },
+ {
+  "id": "KM",
+  "nazwa": "Koleje Mazowieckie",
+  "domyslny": false,
+  "kursow": 2765,
+  "bez_linii": 2765
+ },
+ {
+  "id": "SKMT",
+  "nazwa": "PKP SKM Trójmiasto",
+  "domyslny": false,
+  "kursow": 2145,
+  "bez_linii": 2145
+ },
+ {
+  "id": "KD",
+  "nazwa": "Koleje Dolnośląskie",
+  "domyslny": false,
+  "kursow": 1426,
+  "bez_linii": 1426
+ },
+ {
+  "id": "KS",
+  "nazwa": "Koleje Śląskie",
+  "domyslny": false,
+  "kursow": 1396,
+  "bez_linii": 1396
+ },
+ {
+  "id": "KW",
+  "nazwa": "Koleje Wielkopolskie",
+  "domyslny": false,
+  "kursow": 1048,
+  "bez_linii": 1048
+ },
+ {
+  "id": "KML",
+  "nazwa": "Koleje Małopolskie",
+  "domyslny": false,
+  "kursow": 898,
+  "bez_linii": 898
+ },
+ {
+  "id": "AR",
+  "nazwa": "Arriva RP",
+  "domyslny": false,
+  "kursow": 738,
+  "bez_linii": 738
+ },
+ {
+  "id": "SKM",
+  "nazwa": "SKM Warszawa",
+  "domyslny": false,
+  "kursow": 703,
+  "bez_linii": 703
+ },
+ {
+  "id": "LKA",
+  "nazwa": "Łódzka Kolej Aglomeracyjna",
+  "domyslny": false,
+  "kursow": 568,
+  "bez_linii": 568
+ },
+ {
+  "id": "LEO",
+  "nazwa": "Leo Express",
+  "domyslny": false,
+  "kursow": 24,
+  "bez_linii": 24
+ },
+ {
+  "id": "RJ",
+  "nazwa": "RegioJet",
+  "domyslny": false,
+  "kursow": 24,
+  "bez_linii": 24
+ }
+]

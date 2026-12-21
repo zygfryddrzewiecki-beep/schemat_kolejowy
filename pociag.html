@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pociąg – PKP Intercity</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body class="strona">
+<main>
+  <nav>
+    <a href="index.html">Schemat</a>
+    <a href="linie.html">Linie</a>
+    <a href="zrodla.html">Źródła i prawa</a>
+  </nav>
+  <h1 id="tytul">Pociąg</h1>
+  <p class="opis" id="opis">Wczytuję…</p>
+  <div id="kierunki"></div>
+  <footer>Dane: rozkłady GTFS, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
+</main>
+<script src="wspolne.js"></script>
+<script>
+const KOLORY = ['#0057b8', '#d9480f', '#2b8a3e', '#862e9c', '#c2255c', '#1098ad', '#5f3dc4', '#e67700'];
+const MIESIACE = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+const LITERY = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const el = (tag, tekst, klasa) => { const e = document.createElement(tag); if (tekst != null) e.textContent = tekst; if (klasa) e.className = klasa; return e; };
+
+// Kalendarz dzień po dniu: dniaWariantu = Map(klucz daty -> numer wariantu)
+function kalendarz(dni, dniaWariantu, opisy) {
+  const wrap = el('div', null, 'kalendarz');
+  const miesiace = new Map();
+  for (const x of dni) {
+    const k = x.d.getUTCFullYear() * 12 + x.d.getUTCMonth();
+    if (!miesiace.has(k)) miesiace.set(k, []);
+    miesiace.get(k).push(x.d);
+  }
+  for (const lista of miesiace.values()) {
+    const m = el('div', null, 'miesiac');
+    m.appendChild(el('div', MIESIACE[lista[0].getUTCMonth()] + ' ' + lista[0].getUTCFullYear(), 'mies-tyt'));
+    const siatka = el('div', null, 'siatka');
+    DNI_TYG.forEach(n => siatka.appendChild(el('span', n, 'dt')));
+    for (let i = 0; i < dzienTygodnia(lista[0]); i++) siatka.appendChild(el('span'));
+    for (const d of lista) {
+      const c = el('span', d.getUTCDate());
+      const w = dniaWariantu.get(klucz(d));
+      if (w != null) { c.className = 'jedzie'; c.style.background = KOLORY[w % KOLORY.length]; c.title = dataPelna(d) + ' – ' + opisy[w]; }
+      else c.title = dataPelna(d) + ' – nie kursuje';
+      siatka.appendChild(c);
+    }
+    m.appendChild(siatka);
+    wrap.appendChild(m);
+  }
+  return wrap;
+}
+
+function podsumowanie(r) {
+  const st = statystykiKursu(r), p = r.g === 0, pk = p ? '~' : '';
+  const box = el('div', null, 'podsumowanie');
+  if (st && st.km != null) {
+    box.appendChild(el('div', 'Długość trasy: ' + pk + liczbaPl(st.km, 1) + ' km (' +
+      (p ? 'w linii prostej między stacjami, przybliżone' : 'wg dokładnej geometrii trasy') + ')'));
+    if (st.czas != null && st.handlowa != null)
+      box.appendChild(el('div', 'Czas przejazdu: ' + Math.floor(st.czas / 60) + ' h ' + String(st.czas % 60).padStart(2, '0') +
+        ' min · prędkość handlowa: ' + pk + liczbaPl(st.handlowa, 0) + ' km/h'));
+    if (st.najszybszy)
+      box.appendChild(el('div', 'Najwyższa prędkość między stacjami: ' + pk + liczbaPl(st.najszybszy.v, 0) + ' km/h (' +
+        r.t[st.najszybszy.i - 1][1] + ' → ' + r.t[st.najszybszy.i][1] + ')'));
+  }
+  if (r.tb) box.appendChild(el('div', 'Tabor: ' + r.tb));
+  return { box, st, pk };
+}
+
+function tabelaStacji(r) {
+  const { box, st, pk } = podsumowanie(r);
+  const naglowki = st ? [['Stacja'], ['Przyj.', 'godz'], ['Odj.', 'godz'], ['km', 'liczba'], ['km/h', 'liczba']] : [['Stacja'], ['Przyj.', 'godz'], ['Odj.', 'godz']];
+  const klasy = [];
+  const wiersze = r.t.map((p, i) => {
+    klasy.push(st && st.najszybszy && st.najszybszy.i === i ? 'najszybszy' : '');
+    const w = [p[1], fmtCzas(p[2]), fmtCzas(p[3])];
+    if (st) { const o = st.odcinki[i]; w.push(o && o.km != null ? pk + liczbaPl(o.km, 1) : '', o && o.v != null ? pk + liczbaPl(o.v, 0) : (o ? '–' : '')); }
+    return w;
+  });
+  const div = el('div');
+  div.append(box, zbudujTabele(naglowki, wiersze, klasy));
+  return div;
+}
+
+async function start() {
+  const q = new URLSearchParams(location.search);
+  const linia = q.get('linia'), przew = q.get('przew'), nr = q.get('nr');
+  const opis = document.getElementById('opis');
+  if ((!linia && !przew) || !nr) { opis.innerHTML = 'Nie podano pociągu. Wybierz go z <a href="linie.html">listy linii</a>.'; return; }
+
+  const [dane, sr] = await Promise.all([wczytajKursy(linia, przew), wczytajPlik('services.json')]);
+  const kursy = dane ? Object.values(dane.kursy).filter(r => rozbierzNazwe(r.p, '').numer.replace('/', '-') === nr) : [];
+  if (!kursy.length) { opis.innerHTML = 'Nie znaleziono takiego pociągu. Wybierz go z <a href="linie.html">listy linii</a>.'; return; }
+  if (sr) przygotujSerwisy(sr);
+
+  const wz = najdluzszy(kursy), n = rozbierzNazwe(wz.p, wz.t[wz.t.length - 1][1]);
+  const tytul = n.kat + ' ' + n.numer + (n.nazwa ? ' ' + n.nazwa : '');
+  document.getElementById('tytul').textContent = tytul;
+  document.title = tytul + ' – PKP Intercity';
+  opis.textContent = '';
+  if (linia) { const a = el('a', linia); a.href = 'linia.html?kod=' + encodeURIComponent(linia); opis.append('Linia ', a, ' · '); }
+  opis.append(wz.t[0][1] + ' – ' + wz.t[wz.t.length - 1][1]);
+
+  // kierunki (relacje) -> warianty (te same stacje i godziny) -> kalendarz
+  const kierunki = new Map();
+  for (const r of kursy) {
+    const kl = r.t[0][1] + ' → ' + r.t[r.t.length - 1][1];
+    if (!kierunki.has(kl)) kierunki.set(kl, []);
+    kierunki.get(kl).push(r);
+  }
+  const cont = document.getElementById('kierunki');
+  for (const [nazwaKier, lista] of kierunki) {
+    cont.appendChild(el('h2', nazwaKier));
+    const warianty = new Map();
+    for (const r of lista) {
+      const kl = JSON.stringify(r.t.map(s => [s[0], s[2], s[3]]));
+      if (!warianty.has(kl)) warianty.set(kl, { r, sidy: [] });
+      warianty.get(kl).sidy.push(r.s);
+    }
+    const wars = [...warianty.values()].map(w => ({ ...w, dni: dniKursowania(w.sidy) }));
+    wars.sort((a, b) => b.dni.filter(x => x.jedzie).length - a.dni.filter(x => x.jedzie).length);
+    const wiele = wars.length > 1;
+    const opisy = wars.map((w, i) => (wiele ? 'wariant ' + LITERY[i] : 'kursuje'));
+
+    if (wars[0].dni.length) {
+      const dniaWariantu = new Map();
+      wars.forEach((w, i) => w.dni.forEach(x => { if (x.jedzie && !dniaWariantu.has(klucz(x.d))) dniaWariantu.set(klucz(x.d), i); }));
+      cont.appendChild(el('h3', 'Kiedy kursuje'));
+      if (wiele) {
+        const leg = el('div', null, 'legenda');
+        wars.forEach((w, i) => { const s = el('span'); const k = el('i'); k.style.background = KOLORY[i % KOLORY.length]; s.append(k, 'wariant ' + LITERY[i]); leg.appendChild(s); });
+        cont.appendChild(leg);
+      }
+      cont.appendChild(kalendarz(wars[0].dni, dniaWariantu, opisy));
+    } else {
+      cont.appendChild(el('p', 'Brak danych o kalendarzu (nie znaleziono services.json).', 'opis'));
+    }
+
+    wars.forEach((w, i) => {
+      const bazowy = wars[0].r;
+      let tyt = wiele ? 'Wariant ' + LITERY[i] : 'Rozkład jazdy';
+      cont.appendChild(el('h3', tyt));
+      if (w.dni.length) cont.appendChild(el('p', 'Kursuje: ' + opisKursowania(w.dni), 'opis'));
+      if (i > 0) {
+        const ids = new Set(w.r.t.map(s => s[0])), idsB = new Set(bazowy.t.map(s => s[0]));
+        const bez = bazowy.t.filter(s => !ids.has(s[0])).map(s => s[1]);
+        const dod = w.r.t.filter(s => !idsB.has(s[0])).map(s => s[1]);
+        const roznice = [bez.length ? 'bez: ' + bez.join(', ') : '', dod.length ? 'dodatkowo: ' + dod.join(', ') : ''].filter(Boolean);
+        cont.appendChild(el('p', 'Względem wariantu A: ' + (roznice.length ? roznice.join(' · ') : 'te same stacje, inne godziny') + '.', 'opis'));
+      }
+      cont.appendChild(tabelaStacji(w.r));
+    });
+  }
+}
+start();
+</script>
+</body>
+</html>
