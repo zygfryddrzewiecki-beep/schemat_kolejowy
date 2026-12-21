@@ -10,6 +10,7 @@
 <div id="uklad">
   <div id="schemat">Wczytuję schemat…</div>
   <aside id="panel">
+    <nav id="menu"><a href="linie.html">Linie</a><a href="zrodla.html">Źródła i prawa</a></nav>
     <div id="data-wiersz">
       <button id="wczoraj" title="Poprzedni dzień" aria-label="Poprzedni dzień">‹</button>
       <input id="data" type="date" aria-label="Data">
@@ -26,6 +27,7 @@
     </div>
     <button id="wroc" hidden>← Wróć</button>
     <h2 id="tytul">Kliknij stację lub linię na schemacie</h2>
+    <div id="link-strony" hidden></div>
     <div id="info">Zobaczysz tu odjazdy lub pociągi w wybranym dniu.</div>
     <div id="chipy"></div>
     <input id="filtr" type="search" placeholder="Filtry po przecinku: P12, Kraków, Wawel" hidden>
@@ -33,7 +35,6 @@
   </aside>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
 <script src="wspolne.js"></script>
 <script>
 // ====== USTAWIENIA ======
@@ -47,6 +48,15 @@ const LIMIT_WIERSZY = 400;        // maks. liczba wierszy na liście pociągów 
 const NS = 'http://www.w3.org/2000/svg';
 const kontener = document.getElementById('schemat');
 const tytul = document.getElementById('tytul');
+const linkStrony = document.getElementById('link-strony');
+let ruch = null;   // obsługa przesuwania/przybliżania schematu (panZoom)
+function ustawLink(href, tekst) {   // odnośnik do osobnej strony linii/pociągu pod tytułem panelu
+  linkStrony.replaceChildren();
+  linkStrony.hidden = !href;
+  if (!href) return;
+  const a = document.createElement('a'); a.href = href; a.textContent = tekst;
+  linkStrony.appendChild(a);
+}
 const info = document.getElementById('info');
 const chipy = document.getElementById('chipy');
 const filtr = document.getElementById('filtr');
@@ -168,6 +178,7 @@ function odznaczStacje() {
 function resetPanelu(tytulTekst) {
   kurs = null;
   tytul.textContent = tytulTekst;
+  ustawLink(null);
   info.textContent = 'Wczytuję…';
   chipy.replaceChildren(); tabela.replaceChildren();
   filtr.value = ''; filtr.hidden = true; wroc.hidden = true;
@@ -254,7 +265,7 @@ async function pokazInne() {
 async function pokazKurs(kod, idx, przewId) {
   const dane = await wczytajKursy(kod, przewId);
   if (!dane || !dane.kursy[idx]) return;
-  kurs = { kod, idx, dane: dane.kursy[idx] };
+  kurs = { kod, idx, przewId, dane: dane.kursy[idx] };
   rysuj();
 }
 
@@ -314,6 +325,7 @@ function tabelaOdjazdow(wiersze) {
 function rysujStacje() {
   wroc.hidden = true;
   tytul.textContent = widok.nazwa;
+  ustawLink(null);
   filtr.hidden = false;
   const f = parsujFiltr();
 
@@ -392,6 +404,7 @@ function rysujLinie() {
   chipy.replaceChildren();
   filtr.hidden = false;
   tytul.textContent = 'Linia ' + widok.kod;
+  ustawLink('linia.html?kod=' + encodeURIComponent(widok.kod), 'Otwórz stronę linii →');
   const f = parsujFiltr();
 
   const kursy = Object.entries(widok.dane.kursy)
@@ -421,6 +434,7 @@ function rysujInne() {
   chipy.replaceChildren();
   filtr.hidden = false;
   tytul.textContent = 'Pociągi bez linii';
+  ustawLink(null);
   const f = parsujFiltr();
 
   const kursy = widok.kursy
@@ -451,6 +465,9 @@ function rysujKurs() {
   chipy.replaceChildren();
   const d = kurs.dane;
   tytul.textContent = d.p;
+  const nr = rozbierzNazwe(d.p, '').numer.replace('/', '-');
+  ustawLink(nr ? 'pociag.html?' + (kurs.kod ? 'linia=' + encodeURIComponent(kurs.kod) : 'przew=' + encodeURIComponent(kurs.przewId || '')) +
+    '&nr=' + encodeURIComponent(nr) : null, 'Otwórz stronę pociągu →');
   info.textContent = aktywna(d.s, wybranaData)
     ? 'Kursuje w wybranym dniu.'
     : 'W wybranym dniu ten pociąg nie kursuje (trasa pokazana poglądowo).';
@@ -662,20 +679,140 @@ function najblizszaLinia(lista, e) {
   return najlepsza || kand[0];
 }
 
+// Przesuwanie i przybliżanie schematu: mysz, dotyk (jeden palec = przesuwanie, dwa = szczypanie), kółko myszy.
+// Zastępuje bibliotekę svg-pan-zoom, która nie obsługiwała dotyku i blokowała kliknięcia na telefonach.
+function panZoom(svg) {
+  const widok = document.createElementNS(NS, 'g');
+  [...svg.childNodes].forEach(n => {
+    if (n.nodeType === 1 && !/^(defs|style|title|desc|metadata)$/i.test(n.localName)) widok.appendChild(n);
+  });
+  svg.appendChild(widok);
+  svg.style.touchAction = 'none';
+
+  const MIN = 0.5, MAX = 12;
+  let k = 1, tx = 0, ty = 0, zaplanowane = false;
+  const stan = { przeciagano: false, dotyk: false };
+  const wskazniki = new Map();   // id wskaźnika -> { x, y }
+  let start = null, szczypanie = null;
+
+  function zastosuj() {   // przekształcenie nakładamy raz na klatkę animacji
+    if (zaplanowane) return;
+    zaplanowane = true;
+    requestAnimationFrame(() => {
+      zaplanowane = false;
+      widok.setAttribute('transform', 'matrix(' + k + ' 0 0 ' + k + ' ' + tx + ' ' + ty + ')');
+    });
+  }
+  const naSchemat = (cx, cy) => { const p = new DOMPoint(cx, cy).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
+  function przybliz(cx, cy, nowyK) {   // przybliżenie wokół punktu ekranu
+    nowyK = Math.min(MAX, Math.max(MIN, nowyK));
+    const [sx, sy] = naSchemat(cx, cy);
+    const wx = (sx - tx) / k, wy = (sy - ty) / k;
+    k = nowyK; tx = sx - wx * k; ty = sy - wy * k;
+    zastosuj();
+  }
+  function przesun(dx, dy) {
+    const s = svg.getScreenCTM().a;   // piksele ekranu na jednostkę schematu
+    tx += dx / s; ty += dy / s;
+    zastosuj();
+  }
+  function dwa() {
+    const [a, b] = [...wskazniki.values()];
+    return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  }
+  function zacznijSzczypanie() {
+    const { mx, my, d } = dwa();
+    const [sx, sy] = naSchemat(mx, my);
+    szczypanie = { d0: d, k0: k, wx: (sx - tx) / k, wy: (sy - ty) / k };
+  }
+
+  svg.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    stan.dotyk = e.pointerType !== 'mouse';
+    wskazniki.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (wskazniki.size === 1) { start = { x: e.clientX, y: e.clientY }; stan.przeciagano = false; }
+    else if (wskazniki.size === 2) { stan.przeciagano = true; zacznijSzczypanie(); }
+  });
+  svg.addEventListener('pointermove', e => {
+    const p = wskazniki.get(e.pointerId);
+    if (!p) return;
+    if (wskazniki.size === 1) {
+      if (!stan.przeciagano) {   // dopóki ruch jest mały, to jeszcze może być kliknięcie
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < (stan.dotyk ? 10 : 5)) return;
+        stan.przeciagano = true;
+        try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      przesun(e.clientX - p.x, e.clientY - p.y);
+      p.x = e.clientX; p.y = e.clientY;
+    } else if (wskazniki.size === 2 && szczypanie) {
+      p.x = e.clientX; p.y = e.clientY;
+      const { mx, my, d } = dwa();
+      k = Math.min(MAX, Math.max(MIN, szczypanie.k0 * d / szczypanie.d0));
+      const [sx, sy] = naSchemat(mx, my);
+      tx = sx - szczypanie.wx * k; ty = sy - szczypanie.wy * k;
+      zastosuj();
+    }
+  });
+  const koniec = e => {
+    wskazniki.delete(e.pointerId);
+    szczypanie = null;
+    if (wskazniki.size === 1) stan.przeciagano = true;   // został jeden palec po szczypaniu: dalej przesuwanie, nie kliknięcie
+  };
+  svg.addEventListener('pointerup', koniec);
+  svg.addEventListener('pointercancel', koniec);
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    przybliz(e.clientX, e.clientY, k * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
+
+  // przyciski + / − / powrót (duże, do obsługi palcem)
+  const panel = document.createElement('div');
+  panel.className = 'zoom-przyciski';
+  const przycisk = (tekst, opis, akcja) => {
+    const b = document.createElement('button');
+    b.textContent = tekst; b.title = opis; b.setAttribute('aria-label', opis);
+    b.addEventListener('click', akcja);
+    panel.appendChild(b);
+  };
+  const srodek = () => { const r = svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  przycisk('+', 'Przybliż', () => przybliz(...srodek(), k * 1.5));
+  przycisk('−', 'Oddal', () => przybliz(...srodek(), k / 1.5));
+  przycisk('⟲', 'Pokaż cały schemat', () => { k = 1; tx = 0; ty = 0; zastosuj(); });
+  svg.parentNode.appendChild(panel);
+
+  return {
+    przeciagano: () => stan.przeciagano,
+    dotyk: () => stan.dotyk,
+    trwa: () => wskazniki.size > 0 && stan.przeciagano
+  };
+}
+
+// Na telefonie palec jest mniej dokładny niż kursor: jeśli w miejscu dotknięcia nic nie ma, szukamy w pobliżu
+function celWPoblizu(e) {
+  for (const r of [8, 16, 24]) {
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      const c = cel({ clientX: e.clientX + r * Math.cos(a), clientY: e.clientY + r * Math.sin(a) });
+      if (c) return c;
+    }
+  }
+  return null;
+}
+
 function obslugaMyszy(svg) {
-  // kliknięcie (z ochroną przed „kliknięciem" po przeciąganiu mapy)
-  let start = null;
-  svg.addEventListener('mousedown', e => { start = [e.clientX, e.clientY]; });
+  // kliknięcie lub dotknięcie (bez „kliknięcia" po przeciąganiu mapy)
   svg.addEventListener('click', e => {
-    if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5) return;
-    const c = cel(e);
+    if (ruch.przeciagano()) return;
+    const c = cel(e) || (ruch.dotyk() ? celWPoblizu(e) : null);
     if (!c) return;
     if (c.typ === 'stacja') pokazStacje(c.hit); else pokazLinie(c.kod);
   });
 
-  // podświetlenie stacji po najechaniu myszką + kursor
+  // podświetlenie stacji po najechaniu myszką + kursor (tylko myszka, nie w trakcie przeciągania)
   let najechana = null;
   svg.addEventListener('mousemove', e => {
+    if (ruch.dotyk() || ruch.trwa()) return;
     const c = cel(e);
     const els = c && c.typ === 'stacja' ? c.hit._els : null;
     if (els !== najechana) {
@@ -792,14 +929,9 @@ async function start() {
     przygotujLinie(svg);
     przygotujPlakietki(svg);
     policzOdcinki();
+    ruch = panZoom(svg);
     obslugaMyszy(svg);
 
-    if (window.svgPanZoom) {
-      svgPanZoom(svg, {
-        zoomEnabled: true, controlIconsEnabled: true, fit: true, center: true,
-        minZoom: 0.5, maxZoom: 12, dblClickZoomEnabled: false
-      });
-    }
     ustawDate(dzis());
     if (new URLSearchParams(location.search).has('diagnoza')) diagnoza();
   } catch (e) {
