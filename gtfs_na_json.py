@@ -13,7 +13,8 @@ Co powstaje w folderze wyników:
   services.json             zasady kursowania (wybór daty)
   <przewoznik>/<stacja>.json   odjazdy ze stacji danego przewoźnika
   linie/<KOD>.json          kursy linii (tylko przewoźnik domyślny, czyli PKP Intercity)
-  linie.json                spis linii (kod, liczba kursów i pociągów, relacja i stacje końcowe odnóg) dla strony linie.html
+  linie.json                spis linii (kod, liczba kursów i pociągów, relacja i stacje końcowe odnóg) dla strony linie.html;
+                            gdy podasz schemat.svg, każda linia ma też "kolor" i "tekst" (kolor plakietki i jej napisu ze schematu)
   inne/<przewoznik>.json    pociągi bez linii danego przewoźnika (wczytywane na żądanie)
   bez_linii.csv             pociągi PKP IC bez linii (do uzupełnienia przypisań)
 
@@ -56,6 +57,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from pathlib import Path
+
+from kolory_linii import dodaj_kolory      # kolory linii ze schematu (plik kolory_linii.py obok tego skryptu)
 
 POLSKIE = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
 DNI_TYG = ["monday", "tuesday", "wednesday", "thursday",
@@ -649,6 +652,11 @@ def main():
         takze = [n for n, _ in sorted(konce.items(), key=lambda x: -x[1]) if n not in (od, do)]
         spis_linii.append({"kod": kod, "kursow": len(k_linii), "pociagow": len(numery),
                            "od": od, "do": do, "takze": takze})
+    if svg:
+        print()
+        dodaj_kolory(spis_linii, svg)
+    else:
+        print("\nBez schematu SVG: linie.json powstaje bez kolorów linii (podaj schemat.svg jako trzeci argument).")
     with open(folder / "linie.json", "w", encoding="utf-8") as f:
         json.dump(spis_linii, f, ensure_ascii=False, indent=1)
     for pid, k_inne in pliki_inne.items():

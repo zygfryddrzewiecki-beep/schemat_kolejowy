@@ -8,7 +8,9 @@
   "takze": [
    "Berlin Hauptbahnhof",
    "Berlin Gesundbrunnen"
-  ]
+  ],
+  "kolor": "#ce181e",
+  "tekst": "#fff"
  },
  {
   "kod": "Ex02",
@@ -16,7 +18,9 @@
   "pociagow": 14,
   "od": "Wrocław Główny",
   "do": "Warszawa Wschodnia",
-  "takze": []
+  "takze": [],
+  "kolor": "#ed1c24",
+  "tekst": "#fff"
  },
  {
   "kod": "Ex03",
@@ -30,7 +34,9 @@
    "Warszawa Wschodnia",
    "Warszawa Zachodnia",
    "Kołobrzeg"
-  ]
+  ],
+  "kolor": "#ce181e",
+  "tekst": "#fff"
  },
  {
   "kod": "Ex04",
@@ -41,7 +47,9 @@
   "takze": [
    "Warszawa Wschodnia",
    "Gliwice"
-  ]
+  ],
+  "kolor": "#ed1c24",
+  "tekst": "#fff"
  },
  {
   "kod": "Ex11",
@@ -49,7 +57,9 @@
   "pociagow": 10,
   "od": "Warszawa Wschodnia",
   "do": "Szczecin Główny",
-  "takze": []
+  "takze": [],
+  "kolor": "#ed1c24",
+  "tekst": "#fff"
  },
  {
   "kod": "P01",
@@ -60,7 +70,9 @@
   "takze": [
    "Olsztyn Główny",
    "Gdynia Główna"
-  ]
+  ],
+  "kolor": "#c29e69",
+  "tekst": "#fff"
  },
  {
   "kod": "P03",
@@ -73,7 +85,9 @@
    "Wrocław Główny",
    "Jelenia Góra",
    "Poznań Główny"
-  ]
+  ],
+  "kolor": "#cf9487",
+  "tekst": "#fff"
  },
  {
   "kod": "P05",
@@ -85,7 +99,9 @@
    "Poznań Główny",
    "Łódź Kaliska",
    "Kraków Główny"
-  ]
+  ],
+  "kolor": "#d39170",
+  "tekst": "#fff"
  },
  {
   "kod": "P06",
@@ -95,7 +111,9 @@
   "do": "Białystok",
   "takze": [
    "Poznań Główny"
-  ]
+  ],
+  "kolor": "#60a874",
+  "tekst": "#fff"
  },
  {
   "kod": "P07",
@@ -106,7 +124,9 @@
   "takze": [
    "Poznań Główny",
    "Berlin Hauptbahnhof"
-  ]
+  ],
+  "kolor": "#305caa",
+  "tekst": "#fff"
  },
  {
   "kod": "P10",
@@ -118,7 +138,9 @@
    "Wrocław Główny",
    "Poznań Główny",
    "Kraków Główny"
-  ]
+  ],
+  "kolor": "#98cb55",
+  "tekst": "#fff"
  },
  {
   "kod": "P11",
@@ -129,7 +151,9 @@
   "takze": [
    "Katowice",
    "Płock"
-  ]
+  ],
+  "kolor": "#483172",
+  "tekst": "#fff"
  },
  {
   "kod": "P12",
@@ -141,7 +165,9 @@
    "Łódź Fabryczna",
    "Gdynia Główna",
    "Warszawa Wschodnia"
-  ]
+  ],
+  "kolor": "#b0c35f",
+  "tekst": "#fff"
  },
  {
   "kod": "P13",
@@ -152,7 +178,9 @@
   "takze": [
    "Wrocław Główny",
    "Jelenia Góra"
-  ]
+  ],
+  "kolor": "#b46190",
+  "tekst": "#fff"
  },
  {
   "kod": "P15",
@@ -160,7 +188,9 @@
   "pociagow": 16,
   "od": "Warszawa Wschodnia",
   "do": "Terespol",
-  "takze": []
+  "takze": [],
+  "kolor": "#a48590",
+  "tekst": "#fff"
  },
  {
   "kod": "P16",
@@ -173,7 +203,9 @@
    "Bielsko-Biała Główna",
    "Żywiec",
    "Warszawa Główna"
-  ]
+  ],
+  "kolor": "#273963",
+  "tekst": "#fff"
  },
  {
   "kod": "P18",
@@ -183,7 +215,9 @@
   "do": "Lublin Główny",
   "takze": [
    "Kielce Główne"
-  ]
+  ],
+  "kolor": "#6d1846",
+  "tekst": "#fff"
  },
  {
   "kod": "P19",
@@ -195,7 +229,9 @@
    "Kielce Główne",
    "Katowice",
    "Gliwice"
-  ]
+  ],
+  "kolor": "#d05d60",
+  "tekst": "#fff"
  },
  {
   "kod": "P20",
@@ -203,7 +239,9 @@
   "pociagow": 4,
   "od": "Hrubieszów Miasto",
   "do": "Kraków Główny",
-  "takze": []
+  "takze": [],
+  "kolor": "#b0a17f",
+  "tekst": "#fff"
  },
  {
   "kod": "P22",
@@ -213,7 +251,9 @@
   "do": "Krosno",
   "takze": [
    "Zagórz"
-  ]
+  ],
+  "kolor": "#655c3c",
+  "tekst": "#fff"
  },
  {
   "kod": "P24",
@@ -223,7 +263,9 @@
   "do": "Gdynia Główna",
   "takze": [
    "Gorzów Wielkopolski"
-  ]
+  ],
+  "kolor": "#756965",
+  "tekst": "#fff"
  },
  {
   "kod": "P25",
@@ -231,7 +273,9 @@
   "pociagow": 4,
   "od": "Olsztyn Główny",
   "do": "Białystok",
-  "takze": []
+  "takze": [],
+  "kolor": "#98ca3c",
+  "tekst": "#fff"
  },
  {
   "kod": "P26",
@@ -242,7 +286,9 @@
   "takze": [
    "Київ-Пасажирськи",
    "Warszawa Wschodnia"
-  ]
+  ],
+  "kolor": "#79c79e",
+  "tekst": "#fff"
  },
  {
   "kod": "P29",
@@ -253,7 +299,9 @@
   "takze": [
    "Kraków Główny",
    "Poznań Główny"
-  ]
+  ],
+  "kolor": "#835a44",
+  "tekst": "#fff"
  },
  {
   "kod": "P30",
@@ -269,7 +317,9 @@
    "Vilnius",
    "Warszawa Główna",
    "Warszawa Zachodnia"
-  ]
+  ],
+  "kolor": "#aa7e66",
+  "tekst": "#fff"
  },
  {
   "kod": "P31",
@@ -281,7 +331,9 @@
    "Szczecin Główny",
    "Kraków Główny",
    "Wrocław Główny"
-  ]
+  ],
+  "kolor": "#d1bc7d",
+  "tekst": "#fff"
  },
  {
   "kod": "P32",
@@ -291,7 +343,9 @@
   "do": "Piła Główna",
   "takze": [
    "Bydgoszcz Główna"
-  ]
+  ],
+  "kolor": "#186564",
+  "tekst": "#fff"
  },
  {
   "kod": "P33",
@@ -302,7 +356,9 @@
   "takze": [
    "Szczecin Główny",
    "Lublin Główny"
-  ]
+  ],
+  "kolor": "#5d7964",
+  "tekst": "#fff"
  },
  {
   "kod": "P34",
@@ -317,7 +373,9 @@
    "Bydgoszcz Główna",
    "Рава-Руська",
    "Lublin Główny"
-  ]
+  ],
+  "kolor": "#003c78",
+  "tekst": "#fff"
  },
  {
   "kod": "P40",
@@ -329,7 +387,9 @@
    "Szczecin Główny",
    "Kraków Główny",
    "Wrocław Główny"
-  ]
+  ],
+  "kolor": "#00a657",
+  "tekst": "#fff"
  },
  {
   "kod": "P42",
@@ -340,7 +400,9 @@
   "takze": [
    "Warszawa Wschodnia",
    "Warszawa Zachodnia"
-  ]
+  ],
+  "kolor": "#357243",
+  "tekst": "#fff"
  },
  {
   "kod": "P44",
@@ -352,7 +414,9 @@
    "Łódź Fabryczna",
    "Warszawa Centralna",
    "Warszawa Wschodnia"
-  ]
+  ],
+  "kolor": "#508095",
+  "tekst": "#fff"
  },
  {
   "kod": "P45",
@@ -360,7 +424,9 @@
   "pociagow": 4,
   "od": "Warszawa Wschodnia",
   "do": "Białystok",
-  "takze": []
+  "takze": [],
+  "kolor": "#78d2f7",
+  "tekst": "#fff"
  },
  {
   "kod": "P46",
@@ -370,7 +436,9 @@
   "do": "Warszawa Wschodnia",
   "takze": [
    "Lublin Główny"
-  ]
+  ],
+  "kolor": "#4fa166",
+  "tekst": "#fff"
  },
  {
   "kod": "P47",
@@ -378,7 +446,9 @@
   "pociagow": 2,
   "od": "Kraków Główny",
   "do": "Gdynia Główna",
-  "takze": []
+  "takze": [],
+  "kolor": "#643028",
+  "tekst": "#fff"
  },
  {
   "kod": "P54",
@@ -386,7 +456,9 @@
   "pociagow": 8,
   "od": "Przemyśl Główny",
   "do": "Warszawa Wschodnia",
-  "takze": []
+  "takze": [],
+  "kolor": "#76acdd",
+  "tekst": "#fff"
  },
  {
   "kod": "P56",
@@ -398,7 +470,9 @@
    "Kraków Główny",
    "Graz Hauptbahnhof",
    "Wrocław Główny"
-  ]
+  ],
+  "kolor": "#7e1f00",
+  "tekst": "#fff"
  },
  {
   "kod": "P80",
@@ -406,7 +480,9 @@
   "pociagow": 4,
   "od": "Jelenia Góra",
   "do": "Kraków Główny",
-  "takze": []
+  "takze": [],
+  "kolor": "#5c4069",
+  "tekst": "#fff"
  },
  {
   "kod": "P81",
@@ -417,7 +493,9 @@
   "takze": [
    "Olsztyn Główny",
    "Gdańsk Główny"
-  ]
+  ],
+  "kolor": "#8a724a",
+  "tekst": "#fff"
  },
  {
   "kod": "P82",
@@ -427,7 +505,9 @@
   "do": "Kraków Główny",
   "takze": [
    "Bielsko-Biała Główna"
-  ]
+  ],
+  "kolor": "#32654a",
+  "tekst": "#fff"
  },
  {
   "kod": "P83",
@@ -437,7 +517,9 @@
   "do": "Zgorzelec",
   "takze": [
    "Wrocław Główny"
-  ]
+  ],
+  "kolor": "#7d4a9d",
+  "tekst": "#fff"
  },
  {
   "kod": "P84",
@@ -450,7 +532,9 @@
    "Giżycko",
    "Łódź Fabryczna",
    "Warszawa Wschodnia"
-  ]
+  ],
+  "kolor": "#007a9f",
+  "tekst": "#fff"
  },
  {
   "kod": "P86",
@@ -458,7 +542,9 @@
   "pociagow": 8,
   "od": "Poznań Główny",
   "do": "Olsztyn Główny",
-  "takze": []
+  "takze": [],
+  "kolor": "#596c57",
+  "tekst": "#fff"
  },
  {
   "kod": "P89",
@@ -466,7 +552,9 @@
   "pociagow": 8,
   "od": "Kraków Główny",
   "do": "Poznań Główny",
-  "takze": []
+  "takze": [],
+  "kolor": "#5b3b2a",
+  "tekst": "#fff"
  },
  {
   "kod": "P91",
@@ -477,7 +565,9 @@
   "takze": [
    "Kraków Główny",
    "Łódź Fabryczna"
-  ]
+  ],
+  "kolor": "#7886c2",
+  "tekst": "#fff"
  },
  {
   "kod": "P92",
@@ -485,7 +575,9 @@
   "pociagow": 8,
   "od": "Łódź Fabryczna",
   "do": "Gdynia Główna",
-  "takze": []
+  "takze": [],
+  "kolor": "#5cba47",
+  "tekst": "#fff"
  },
  {
   "kod": "P94",
@@ -495,7 +587,9 @@
   "do": "Jarocin",
   "takze": [
    "Poznań Główny"
-  ]
+  ],
+  "kolor": "#490000",
+  "tekst": "#fff"
  },
  {
   "kod": "P95",
@@ -506,7 +600,9 @@
   "takze": [
    "Warszawa Centralna",
    "Warszawa Główna"
-  ]
+  ],
+  "kolor": "#57629b",
+  "tekst": "#fff"
  },
  {
   "kod": "Px04",
@@ -521,7 +617,9 @@
    "Gorzów Wielkopolski",
    "Białystok",
    "Poznań Główny"
-  ]
+  ],
+  "kolor": "#31a9e0",
+  "tekst": "#fff"
  },
  {
   "kod": "Px36",
@@ -529,7 +627,9 @@
   "pociagow": 4,
   "od": "Warszawa Wschodnia",
   "do": "Bydgoszcz Główna",
-  "takze": []
+  "takze": [],
+  "kolor": "#5c5e5e",
+  "tekst": "#fff"
  },
  {
   "kod": "Px51",
@@ -542,7 +642,9 @@
    "Wrocław Główny",
    "Zielona Góra Główna",
    "Kraków Główny"
-  ]
+  ],
+  "kolor": "#a47778",
+  "tekst": "#fff"
  },
  {
   "kod": "Px52",
@@ -552,7 +654,9 @@
   "do": "Przemyśl Główny",
   "takze": [
    "Kraków Główny"
-  ]
+  ],
+  "kolor": "#014f63",
+  "tekst": "#fff"
  },
  {
   "kod": "Px55",
@@ -564,7 +668,9 @@
    "Wrocław Główny",
    "Szczecin Główny",
    "Kraków Główny"
-  ]
+  ],
+  "kolor": "#002b5c",
+  "tekst": "#fff"
  },
  {
   "kod": "Px60",
@@ -575,7 +681,9 @@
   "takze": [
    "Bielsko-Biała Główna",
    "Kraków Główny"
-  ]
+  ],
+  "kolor": "#d38a52",
+  "tekst": "#fff"
  },
  {
   "kod": "Px61",
@@ -588,7 +696,9 @@
    "Kraków Główny",
    "Przemyśl Główny",
    "Bohumín"
-  ]
+  ],
+  "kolor": "#4797ab",
+  "tekst": "#fff"
  },
  {
   "kod": "Px93",
@@ -598,7 +708,9 @@
   "do": "Gdynia Główna",
   "takze": [
    "Wrocław Główny"
-  ]
+  ],
+  "kolor": "#f9b093",
+  "tekst": "#fff"
  },
  {
   "kod": "Ua01",
@@ -610,7 +722,9 @@
    "Київ-Пасажирськи",
    "Харків-Пасажирський",
    "Warszawa Wschodnia"
-  ]
+  ],
+  "kolor": "#2c7a59",
+  "tekst": "#fff"
  },
  {
   "kod": "Ua02",
@@ -622,6 +736,8 @@
    "Київ-Пасажирськи",
    "Дніпро-Головний",
    "Харків-Пасажирський"
-  ]
+  ],
+  "kolor": "#433d24",
+  "tekst": "#fff"
  }
 ]
