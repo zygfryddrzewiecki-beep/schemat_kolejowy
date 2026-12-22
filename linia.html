@@ -3,42 +3,172 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#003c78">
 <title>Linia – PKP Intercity</title>
 <link rel="stylesheet" href="styl.css">
 </head>
-<body class="strona">
-<main>
-  <nav>
-    <a href="index.html">Schemat</a>
-    <a href="linie.html">Linie</a>
-    <a href="zrodla.html">Źródła i prawa</a>
-  </nav>
-  <h1 id="tytul">Linia</h1>
-  <p class="opis" id="opis">Wczytuję…</p>
+<body class="ui">
+<div id="naglowek" data-aktywna="linie.html"></div>
+<main class="ui-main">
+  <a class="ui-wstecz" href="linie.html">← Wszystkie linie</a>
+  <h1 class="ui-h1 ui-h1-linia" id="tytul">Linia</h1>
+  <p class="ui-opis" id="opis">Wczytuję…</p>
+
+  <h2 class="ui-h2" id="h-pociagi" hidden>Pociągi</h2>
   <div id="pociagi"></div>
-  <h2 id="h-warianty" hidden>Warianty przebiegu i stacje</h2>
+
+  <h2 class="ui-h2" id="h-warianty" hidden>Warianty przebiegu i stacje</h2>
   <div id="warianty"></div>
-  <footer>Dane: rozkłady GTFS, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
+
+  <footer class="ui-stopka">Dane: rozkłady GTFS, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
 </main>
 <script src="wspolne.js"></script>
 <script>
 // godzina odjazdu pociągu ze stacji początkowej najdłuższego kursu, w minutach od północy (24:30 = 1470)
 function odjazd(lista) {
-  const [g, m] = najdluzszy(lista).t[0][3].split(':').map(Number);
-  return g * 60 + m;
+  const p = najdluzszy(lista).t[0];
+  return minuty(p[3] || p[2]) || 0;
 }
 const lacz = t => t.slice().sort((a, b) => a.localeCompare(b, 'pl')).join('|');
+
+// Nagłówek strony: plakietka linii (kolor z linie.json) + relacja. Napis "Linia" jest tylko dla czytników ekranu.
+function ustawNaglowek(kod, info, relacja) {
+  const h = document.getElementById('tytul');
+  const ukryty = document.createElement('span');
+  ukryty.className = 'ui-etykieta-ukryta';
+  ukryty.textContent = 'Linia ';
+  const pl = plakietka(kod, info && info.kolor, info && info.tekst);
+  pl.classList.add('ui-plakietka--duza');
+  h.replaceChildren(ukryty, pl);
+  if (relacja) {
+    const r = document.createElement('span');
+    r.className = 'ui-h1-rel';
+    r.textContent = relacja;
+    h.appendChild(r);
+  }
+}
+
+function tabelaPociagow(grupy, kod) {
+  const wiersze = [...grupy.entries()]
+    .sort((a, b) => odjazd(a[1]) - odjazd(b[1]) || a[0].localeCompare(b[0], 'pl', { numeric: true }));
+
+  const tab = document.createElement('table');
+  tab.className = 'ui-tabela ui-tabela--karty ui-tabela--pociagi';
+  const g = tab.createTHead().insertRow();
+  for (const t of ['Pociąg', 'Relacja', 'Odjazd', 'Przyjazd', 'Kursowanie']) {
+    const th = document.createElement('th');
+    th.textContent = t;
+    g.appendChild(th);
+  }
+  const cialo = tab.createTBody();
+  for (const [numer, lista] of wiersze) {
+    const r = najdluzszy(lista);
+    const ost = r.t[r.t.length - 1];
+    const n = rozbierzNazwe(r.p, ost[1]);
+    const href = 'pociag.html?linia=' + encodeURIComponent(kod) + '&nr=' + encodeURIComponent(numer.replace('/', '-'));
+
+    const tr = cialo.insertRow();
+    tr.className = 'ui-wiersz-klik';
+    tr.addEventListener('click', e => { if (!e.target.closest('a')) location.href = href; });
+
+    const a = document.createElement('a');
+    a.href = href;
+    a.className = 'ui-link-pociag';
+    a.textContent = n.kat + ' ' + numer + (n.nazwa ? ' ' + n.nazwa : '');
+    tr.insertCell().appendChild(a);
+
+    tr.insertCell().textContent = r.t[0][1] + ' – ' + ost[1];
+
+    const odj = tr.insertCell();
+    odj.className = 'godz';
+    odj.dataset.etykieta = 'Odjazd';
+    odj.textContent = godz(r.t[0][3]);
+
+    const prz = tr.insertCell();
+    prz.className = 'godz';
+    prz.dataset.etykieta = 'Przyjazd';
+    prz.textContent = godz(ost[2]);
+
+    const kurs = tr.insertCell();
+    const dni = dniKursowania(lista.map(k => k.s));
+    const opisK = document.createElement('div');
+    opisK.textContent = opisKursowania(dni);
+    kurs.appendChild(opisK);
+    if (dni.length) {
+      const pasek = paskiMiesiecy(dni);
+      pasek.classList.add('ui-pasek');
+      kurs.appendChild(pasek);
+    }
+  }
+  return tab;
+}
+
+// Warianty przebiegu: jedna pozycja na parę stacji końcowych (oba kierunki razem),
+// po rozwinięciu stacje najdłuższego kursu
+function warianty(kursy) {
+  const pary = new Map();
+  for (const r of kursy) {
+    const k = lacz([r.t[0][1], r.t[r.t.length - 1][1]]);
+    if (!pary.has(k)) pary.set(k, []);
+    pary.get(k).push(r);
+  }
+  const lista = [...pary.values()].sort((a, b) => najdluzszy(b).t.length - najdluzszy(a).t.length || b.length - a.length);
+  const wynik = document.createDocumentFragment();
+  for (const grupa of lista) {
+    const r = najdluzszy(grupa);
+    const det = document.createElement('details');
+    det.className = 'ui-wariant';
+    const sum = document.createElement('summary');
+    sum.textContent = r.t[0][1] + ' – ' + r.t[r.t.length - 1][1] + ' ';
+    const mala = document.createElement('small');
+    mala.textContent = '· kursów: ' + grupa.length;
+    sum.appendChild(mala);
+    det.appendChild(sum);
+
+    const tab = document.createElement('table');
+    tab.className = 'ui-tabela';
+    const g = tab.createTHead().insertRow();
+    for (const [t, kl] of [['Stacja', ''], ['km', 'liczba']]) {
+      const th = document.createElement('th');
+      th.textContent = t;
+      th.className = kl;
+      g.appendChild(th);
+    }
+    const cialo = tab.createTBody();
+    for (const s of r.t) {
+      const w = cialo.insertRow();
+      w.insertCell().textContent = s[1];
+      const c = w.insertCell();
+      c.className = 'liczba';
+      c.textContent = s[4] != null ? liczbaPl(s[4], 1) : '';
+    }
+    det.appendChild(tab);
+    wynik.appendChild(det);
+  }
+  return wynik;
+}
 
 async function start() {
   const kod = new URLSearchParams(location.search).get('kod');
   const opis = document.getElementById('opis');
-  if (!kod) { opis.innerHTML = 'Nie podano linii. Wybierz ją z <a href="linie.html">listy linii</a>.'; return; }
-  document.getElementById('tytul').textContent = 'Linia ' + kod;
+  const kontPociagi = document.getElementById('pociagi');
+  if (!kod) {
+    opis.textContent = '';
+    pokazStan(kontPociagi, 'brak', 'Nie podano linii. Wybierz ją z listy linii.');
+    return;
+  }
   document.title = 'Linia ' + kod + ' – PKP Intercity';
+  ustawNaglowek(kod, null, '');
+  pokazStan(kontPociagi, 'ladowanie');
 
-  const [dane, sr] = await Promise.all([wczytajKursy(kod), wczytajPlik('services.json')]);
-  if (!dane) { opis.innerHTML = 'Nie ma takiej linii. Wybierz ją z <a href="linie.html">listy linii</a>.'; return; }
+  const [dane, sr, spis] = await Promise.all([wczytajKursy(kod), wczytajPlik('services.json'), wczytajPlik('linie.json')]);
+  if (!dane) {
+    opis.textContent = '';
+    pokazStan(kontPociagi, 'brak', 'Nie ma takiej linii. Wybierz ją z listy linii.');
+    return;
+  }
   if (sr) przygotujSerwisy(sr);
+  const info = Array.isArray(spis) ? spis.find(l => l.kod === kod) : null;
   const kursy = Object.values(dane.kursy);
 
   // grupowanie kursów po numerze pociągu
@@ -55,47 +185,14 @@ async function start() {
   const konce = new Map();
   for (const r of kursy) for (const s of [r.t[0], r.t[r.t.length - 1]]) konce.set(s[1], (konce.get(s[1]) || 0) + 1);
   const takze = [...konce.entries()].filter(([n]) => n !== od && n !== do_).sort((a, b) => b[1] - a[1]).map(([n]) => n);
-  opis.textContent = od + ' – ' + do_ + (takze.length ? ', a także kursy do/z: ' + takze.join(', ') : '') +
-    ' · pociągów: ' + grupy.size;
 
-  const wiersze = [...grupy.entries()].sort((a, b) => odjazd(a[1]) - odjazd(b[1]) || a[0].localeCompare(b[0], 'pl', { numeric: true })).map(([numer, lista]) => {
-    const r = najdluzszy(lista);
-    const n = rozbierzNazwe(r.p, r.t[r.t.length - 1][1]);
-    const a = document.createElement('a');
-    a.href = 'pociag.html?linia=' + encodeURIComponent(kod) + '&nr=' + encodeURIComponent(numer.replace('/', '-'));
-    a.textContent = n.kat + ' ' + numer + (n.nazwa ? ' ' + n.nazwa : '');
-    const dni = dniKursowania(lista.map(k => k.s));
-    const kom = document.createElement('div');
-    kom.textContent = opisKursowania(dni);
-    if (dni.length) kom.appendChild(paskiMiesiecy(dni));
-    return [a, r.t[0][1] + ' – ' + r.t[r.t.length - 1][1], godz(r.t[0][3]), godz(r.t[r.t.length - 1][2]), kom];
-  });
-  document.getElementById('pociagi').replaceChildren(
-    zbudujTabele([['Pociąg'], ['Relacja'], ['Odjazd'], ['Przyjazd'], ['Kursowanie']], wiersze));
+  ustawNaglowek(kod, info, od + ' – ' + do_);
+  opis.textContent = 'Pociągów: ' + grupy.size + (takze.length ? ' · a także kursy do/z: ' + takze.join(', ') : '');
 
-  // warianty przebiegu: jedna pozycja na parę stacji końcowych (oba kierunki razem),
-  // po rozwinięciu stacje najdłuższego kursu
-  const pary = new Map();
-  for (const r of kursy) {
-    const k = lacz([r.t[0][1], r.t[r.t.length - 1][1]]);
-    if (!pary.has(k)) pary.set(k, []);
-    pary.get(k).push(r);
-  }
-  const lista = [...pary.values()].sort((a, b) => najdluzszy(b).t.length - najdluzszy(a).t.length || b.length - a.length);
-  const cont = document.getElementById('warianty');
-  cont.replaceChildren();
-  for (const grupa of lista) {
-    const r = najdluzszy(grupa);
-    const det = document.createElement('details');
-    const sum = document.createElement('summary');
-    sum.textContent = r.t[0][1] + ' – ' + r.t[r.t.length - 1][1] + ' ';
-    const mala = document.createElement('small');
-    mala.textContent = '· kursów: ' + grupa.length;
-    sum.appendChild(mala);
-    det.appendChild(sum);
-    det.appendChild(zbudujTabele([['Stacja'], ['km', 'liczba']], r.t.map(s => [s[1], s[4].toFixed(1).replace('.', ',')])));
-    cont.appendChild(det);
-  }
+  kontPociagi.replaceChildren(tabelaPociagow(grupy, kod));
+  document.getElementById('h-pociagi').hidden = false;
+
+  document.getElementById('warianty').replaceChildren(warianty(kursy));
   document.getElementById('h-warianty').hidden = false;
 }
 start();

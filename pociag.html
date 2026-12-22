@@ -3,157 +3,202 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#003c78">
 <title>Pociąg – PKP Intercity</title>
 <link rel="stylesheet" href="styl.css">
 </head>
-<body class="strona">
-<main>
-  <nav>
-    <a href="index.html">Schemat</a>
-    <a href="linie.html">Linie</a>
-    <a href="zrodla.html">Źródła i prawa</a>
-  </nav>
-  <h1 id="tytul">Pociąg</h1>
-  <p class="opis" id="opis">Wczytuję…</p>
-  <div id="kierunki"></div>
-  <footer>Dane: rozkłady GTFS, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
+<body class="ui">
+<div id="naglowek" data-aktywna="linie.html"></div>
+<main class="ui-main ui-main--pociag">
+  <a class="ui-wstecz" id="wstecz" href="linie.html">← Wszystkie linie</a>
+  <h1 class="ui-h1 ui-h1-linia" id="tytul">Pociąg</h1>
+  <p class="ui-opis" id="opis"></p>
+  <div class="ui-uklad">
+    <!-- 4c: miejsce na widok trasy; przyszły kod wypełni #trasa -->
+    <details class="ui-trasa" id="trasa-sekcja">
+      <summary>Trasa pociągu</summary>
+      <div id="trasa">Widok trasy pojawi się tutaj.</div>
+    </details>
+    <div id="tresc"></div>
+  </div>
+  <footer class="ui-stopka">Dane: rozkłady GTFS, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
 </main>
 <script src="wspolne.js"></script>
 <script>
-const KOLORY = ['#0057b8', '#d9480f', '#2b8a3e', '#862e9c', '#c2255c', '#1098ad', '#5f3dc4', '#e67700'];
-const MIESIACE = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+const KOLORY = ['#003c78', '#b83b0a', '#23733a', '#7a2a89', '#a81f50', '#0b7285', '#5f3dc4', '#8a5300'];
+const MIESIACE = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
 const LITERY = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const el = (tag, tekst, klasa) => { const e = document.createElement(tag); if (tekst != null) e.textContent = tekst; if (klasa) e.className = klasa; return e; };
+const el = (tag, tekst, klasa) => komorka(tag, tekst ?? undefined, klasa);
+const tresc = document.getElementById('tresc');
 
-// Kalendarz dzień po dniu: dniaWariantu = Map(klucz daty -> numer wariantu)
-function kalendarz(dni, dniaWariantu, opisy) {
-  const wrap = el('div', null, 'kalendarz');
-  const miesiace = new Map();
-  for (const x of dni) {
-    const k = x.d.getUTCFullYear() * 12 + x.d.getUTCMonth();
-    if (!miesiace.has(k)) miesiace.set(k, []);
-    miesiace.get(k).push(x.d);
-  }
-  for (const lista of miesiace.values()) {
-    const m = el('div', null, 'miesiac');
-    m.appendChild(el('div', MIESIACE[lista[0].getUTCMonth()] + ' ' + lista[0].getUTCFullYear(), 'mies-tyt'));
-    const siatka = el('div', null, 'siatka');
-    DNI_TYG.forEach(n => siatka.appendChild(el('span', n, 'dt')));
-    for (let i = 0; i < dzienTygodnia(lista[0]); i++) siatka.appendChild(el('span'));
-    for (const d of lista) {
-      const c = el('span', d.getUTCDate());
-      const w = dniaWariantu.get(klucz(d));
-      if (w != null) { c.className = 'jedzie'; c.style.background = KOLORY[w % KOLORY.length]; c.title = dataPelna(d) + ' – ' + opisy[w]; }
-      else c.title = dataPelna(d) + ' – nie kursuje';
-      siatka.appendChild(c);
+function chipy(etykiety, wybrany, naKlik) {
+  const box = el('div', null, 'ui-chipy');
+  etykiety.forEach((t, i) => {
+    const b = el('button', t, 'ui-chip');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', i === wybrany);
+    b.onclick = () => naKlik(i);
+    box.appendChild(b);
+  });
+  return box;
+}
+
+function kalendarz(wars, wybierz) {
+  const wrap = el('div', null, 'ui-miesiace'), mapa = new Map();
+  let siatka, mies;
+  wars[0].dni.forEach(({ d }, nrDnia) => {
+    if (d.getUTCMonth() !== mies) {
+      mies = d.getUTCMonth();
+      const m = el('div', null, 'ui-miesiac');
+      siatka = el('div', null, 'ui-siatka');
+      DNI_TYG.forEach(n => siatka.appendChild(el('span', n)));
+      for (let i = 0; i < dzienTygodnia(d); i++) siatka.appendChild(el('span'));
+      m.append(el('h4', MIESIACE[mies] + ' ' + d.getUTCFullYear()), siatka);
+      wrap.appendChild(m);
     }
-    m.appendChild(siatka);
-    wrap.appendChild(m);
-  }
+    const w = wars.findIndex(v => v.dni[nrDnia].jedzie);
+    const c = el(w < 0 ? 'span' : 'button', d.getUTCDate());
+    c.title = dataPelna(d) + (w < 0 ? ' – nie kursuje' : wars.length > 1 ? ' – wariant ' + LITERY[w] : ' – kursuje');
+    if (w >= 0) {
+      c.type = 'button';
+      c.setAttribute('aria-label', c.title);
+      c.style.background = KOLORY[w % KOLORY.length];
+      if (wars.length > 1) c.appendChild(el('sup', LITERY[w]));
+      c.onclick = () => wybierz(w);
+    }
+    if (klucz(d) === klucz(dzis())) c.classList.add('ui-dzis');
+    siatka.appendChild(c);
+  });
   return wrap;
 }
 
-function podsumowanie(r) {
-  const st = statystykiKursu(r), p = r.g === 0, pk = p ? '~' : '';
-  const box = el('div', null, 'podsumowanie');
+function kafle(r, st, pk) {
+  const box = el('div', null, 'ui-podsumowanie');
+  const dodaj = (nazwa, wartosc) => { const d = el('div'); d.append(el('b', nazwa), wartosc); box.appendChild(d); };
   if (st && st.km != null) {
-    box.appendChild(el('div', 'Długość trasy: ' + pk + liczbaPl(st.km, 1) + ' km (' +
-      (p ? 'w linii prostej między stacjami, przybliżone' : 'wg dokładnej geometrii trasy') + ')'));
-    if (st.czas != null && st.handlowa != null)
-      box.appendChild(el('div', 'Czas przejazdu: ' + Math.floor(st.czas / 60) + ' h ' + String(st.czas % 60).padStart(2, '0') +
-        ' min · prędkość handlowa: ' + pk + liczbaPl(st.handlowa, 0) + ' km/h'));
-    if (st.najszybszy)
-      box.appendChild(el('div', 'Najwyższa prędkość między stacjami: ' + pk + liczbaPl(st.najszybszy.v, 0) + ' km/h (' +
-        r.t[st.najszybszy.i - 1][1] + ' → ' + r.t[st.najszybszy.i][1] + ')'));
+    dodaj(pk ? 'Długość (w linii prostej)' : 'Długość trasy', pk + liczbaPl(st.km, 1) + ' km');
+    if (st.czas != null) dodaj('Czas przejazdu', Math.floor(st.czas / 60) + ' h ' + String(st.czas % 60).padStart(2, '0') + ' min');
+    if (st.handlowa != null) dodaj('Prędkość handlowa', pk + liczbaPl(st.handlowa, 0) + ' km/h');
+    if (st.najszybszy) dodaj('Najszybszy odcinek', pk + liczbaPl(st.najszybszy.v, 0) + ' km/h');
   }
-  if (r.tb) box.appendChild(el('div', 'Tabor: ' + r.tb));
-  return { box, st, pk };
+  if (r.tb) dodaj('Tabor', r.tb);
+  return box;
 }
 
-function tabelaStacji(r) {
-  const { box, st, pk } = podsumowanie(r);
-  const naglowki = st ? [['Stacja'], ['Przyj.', 'godz'], ['Odj.', 'godz'], ['km', 'liczba'], ['km/h', 'liczba']] : [['Stacja'], ['Przyj.', 'godz'], ['Odj.', 'godz']];
-  const klasy = [];
-  const wiersze = r.t.map((p, i) => {
-    klasy.push(st && st.najszybszy && st.najszybszy.i === i ? 'najszybszy' : '');
-    const w = [p[1], fmtCzas(p[2]), fmtCzas(p[3])];
-    if (st) { const o = st.odcinki[i]; w.push(o && o.km != null ? pk + liczbaPl(o.km, 1) : '', o && o.v != null ? pk + liczbaPl(o.v, 0) : (o ? '–' : '')); }
-    return w;
+// Profil: szerokość słupka = długość odcinka, wysokość = średnia prędkość; przerwa = brak wiarygodnej wartości
+function profil(r, st, pk) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, atr) => { const e = document.createElementNS(NS, tag); for (const k in atr) e.setAttribute(k, atr[k]); return e; };
+  const max = Math.ceil(st.najszybszy.v / 50) * 50;
+  const box = el('div', null, 'ui-profil'), pole = el('div', null, 'ui-profil-pole');
+  const svg = svgEl('svg', { viewBox: '0 0 1000 100', preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Profil prędkości. Wartości są też w tabeli stacji.' });
+  const info = el('p', 'Dotknij słupka, aby zobaczyć odcinek.');
+  info.setAttribute('aria-live', 'polite');
+  for (let v = 0; v <= max; v += 50) {
+    const y = 100 - 100 * v / max;
+    svg.appendChild(svgEl('line', { x1: 0, x2: 1000, y1: y, y2: y }));
+    const t = el('span', v, 'ui-profil-y'); t.style.bottom = (100 * v / max) + '%'; pole.appendChild(t);
+  }
+  st.odcinki.forEach((o, i) => {
+    if (!o || o.v == null) return;
+    const szer = 1000 * o.km / st.km, h = 100 * o.v / max;
+    const p = svgEl('rect', { x: 1000 * (r.t[i - 1][4] - r.t[0][4]) / st.km, y: 100 - h, width: Math.max(szer - 1.5, 1), height: h });
+    if (i === st.najszybszy.i) p.classList.add('max');
+    p.onclick = p.onmouseenter = () => {
+      svg.querySelector('.wybrany')?.classList.remove('wybrany');
+      p.classList.add('wybrany');
+      info.textContent = r.t[i - 1][1] + ' → ' + r.t[i][1] + ': ' + pk + liczbaPl(o.v, 0) + ' km/h, ' + pk + liczbaPl(o.km, 1) + ' km';
+    };
+    svg.appendChild(p);
   });
-  const div = el('div');
-  div.append(box, zbudujTabele(naglowki, wiersze, klasy));
-  return div;
+  pole.appendChild(svg);
+  const os = el('div', null, 'ui-profil-x');
+  os.append(el('span', '0 km'), el('span', 'km/h w pionie'), el('span', pk + liczbaPl(st.km, 0) + ' km'));
+  box.append(pole, os, info);
+  return box;
+}
+
+function tabelaStacji(r, st, pk) {
+  const czas = t => { const [g, plus] = godz(t).split(' '); const s = el('div', g); if (plus) s.appendChild(el('span', plus)); return s; };
+  const nagl = [['Stacja'], ['Przyj.', 'godz'], ['Odj.', 'godz']];
+  if (st) nagl.push(['km', 'liczba'], ['km/h', 'liczba']);
+  const tab = zbudujTabele(nagl, r.t.map((p, i) => {
+    const w = [p[1], czas(p[2]), czas(p[3])], o = st && st.odcinki[i];
+    if (st) w.push(o && o.km != null ? pk + liczbaPl(o.km, 1) : '', o && o.v != null ? pk + liczbaPl(o.v, 0) : (o ? '–' : ''));
+    return w;
+  }), r.t.map((p, i) => (st?.najszybszy?.i === i ? 'ui-najszybszy' : '')));
+  tab.className = 'ui-tabela ui-tabela--stacje';
+  return tab;
+}
+
+function rysuj(kierunki, k, w) {
+  const wars = kierunki[k][1], wiele = wars.length > 1, wr = wars[w], r = wr.r;
+  const st = statystykiKursu(r), pk = r.g === 0 ? '~' : '';
+  const wybierz = i => rysuj(kierunki, k, i);
+  const h = t => el('h2', t, 'ui-h2');
+  const czesci = [];
+  if (kierunki.length > 1) czesci.push(chipy(kierunki.map(x => x[0]), k, i => rysuj(kierunki, i, 0)));
+  if (wiele) czesci.push(chipy(wars.map((x, i) => 'Wariant ' + LITERY[i]), w, wybierz));
+  if (wr.dni.length) {
+    const opis = 'Kursuje: ' + opisKursowania(wr.dni);
+    czesci.push(el('p', opis, 'ui-opis'));
+  }
+  if (w > 0) {
+    const a = wars[0].r.t, ids = new Set(r.t.map(s => s[0])), idsA = new Set(a.map(s => s[0]));
+    const bez = a.filter(s => !ids.has(s[0])).map(s => s[1]), dod = r.t.filter(s => !idsA.has(s[0])).map(s => s[1]);
+    const roz = [bez.length ? 'bez: ' + bez.join(', ') : '', dod.length ? 'dodatkowo: ' + dod.join(', ') : ''].filter(Boolean);
+    czesci.push(el('p', 'Względem wariantu A: ' + (roz.join('; ') || 'te same stacje, inne godziny') + '.', 'ui-opis'));
+  }
+  czesci.push(kafle(r, st, pk), h('Rozkład jazdy'), tabelaStacji(r, st, pk));
+  if (st && st.najszybszy && st.km > 0) czesci.push(h('Profil prędkości'), profil(r, st, pk));
+  czesci.push(h('Kiedy kursuje'), wars[0].dni.length ? kalendarz(wars, wybierz) : el('p', 'Brak danych o kalendarzu (nie znaleziono services.json).', 'ui-opis'));
+  tresc.replaceChildren(...czesci);
 }
 
 async function start() {
+  document.getElementById('trasa-sekcja').open = matchMedia('(min-width: 701px)').matches;
   const q = new URLSearchParams(location.search);
   const linia = q.get('linia'), przew = q.get('przew'), nr = q.get('nr');
-  const opis = document.getElementById('opis');
-  if ((!linia && !przew) || !nr) { opis.innerHTML = 'Nie podano pociągu. Wybierz go z <a href="linie.html">listy linii</a>.'; return; }
+  const brak = t => pokazStan(tresc, 'brak', t);
+  if ((!linia && !przew) || !nr) return brak('Nie podano pociągu. Wybierz go z listy linii.');
+  pokazStan(tresc, 'ladowanie');
 
-  const [dane, sr] = await Promise.all([wczytajKursy(linia, przew), wczytajPlik('services.json')]);
+  const [dane, sr, spis] = await Promise.all([wczytajKursy(linia, przew), wczytajPlik('services.json'), wczytajPlik('linie.json')]);
   const kursy = dane ? Object.values(dane.kursy).filter(r => rozbierzNazwe(r.p, '').numer.replace('/', '-') === nr) : [];
-  if (!kursy.length) { opis.innerHTML = 'Nie znaleziono takiego pociągu. Wybierz go z <a href="linie.html">listy linii</a>.'; return; }
+  if (!kursy.length) return brak('Nie znaleziono takiego pociągu. Wybierz go z listy linii.');
   if (sr) przygotujSerwisy(sr);
 
   const wz = najdluzszy(kursy), n = rozbierzNazwe(wz.p, wz.t[wz.t.length - 1][1]);
   const tytul = n.kat + ' ' + n.numer + (n.nazwa ? ' ' + n.nazwa : '');
-  document.getElementById('tytul').textContent = tytul;
   document.title = tytul + ' – PKP Intercity';
-  opis.textContent = '';
-  if (linia) { const a = el('a', linia); a.href = 'linia.html?kod=' + encodeURIComponent(linia); opis.append('Linia ', a, ' · '); }
-  opis.append(wz.t[0][1] + ' – ' + wz.t[wz.t.length - 1][1]);
+  const h1 = document.getElementById('tytul');
+  h1.replaceChildren(el('span', tytul, 'ui-tab'));
+  if (linia) {
+    const info = Array.isArray(spis) ? spis.find(l => l.kod === linia) : null;
+    const a = el('a', null, 'ui-link-plakietka');
+    a.href = 'linia.html?kod=' + encodeURIComponent(linia);
+    a.setAttribute('aria-label', 'Linia ' + linia);
+    const pl = plakietka(linia, info?.kolor, info?.tekst);
+    pl.classList.add('ui-plakietka--duza');
+    a.appendChild(pl);
+    h1.prepend(a);
+    const wstecz = document.getElementById('wstecz');
+    wstecz.href = a.href; wstecz.textContent = '← Linia ' + linia;
+  }
+  document.getElementById('opis').textContent = wz.t[0][1] + ' – ' + wz.t[wz.t.length - 1][1];
 
-  // kierunki (relacje) -> warianty (te same stacje i godziny) -> kalendarz
-  const kierunki = new Map();
+  // kierunki -> warianty (te same stacje i godziny); A = najwięcej dni
+  const mapa = new Map();
   for (const r of kursy) {
-    const kl = r.t[0][1] + ' → ' + r.t[r.t.length - 1][1];
-    if (!kierunki.has(kl)) kierunki.set(kl, []);
-    kierunki.get(kl).push(r);
+    const kier = r.t[0][1] + ' → ' + r.t[r.t.length - 1][1];
+    if (!mapa.has(kier)) mapa.set(kier, new Map());
+    const war = mapa.get(kier), kl = JSON.stringify(r.t.map(s => [s[0], s[2], s[3]]));
+    if (!war.has(kl)) war.set(kl, { r, sidy: [] });
+    war.get(kl).sidy.push(r.s);
   }
-  const cont = document.getElementById('kierunki');
-  for (const [nazwaKier, lista] of kierunki) {
-    cont.appendChild(el('h2', nazwaKier));
-    const warianty = new Map();
-    for (const r of lista) {
-      const kl = JSON.stringify(r.t.map(s => [s[0], s[2], s[3]]));
-      if (!warianty.has(kl)) warianty.set(kl, { r, sidy: [] });
-      warianty.get(kl).sidy.push(r.s);
-    }
-    const wars = [...warianty.values()].map(w => ({ ...w, dni: dniKursowania(w.sidy) }));
-    wars.sort((a, b) => b.dni.filter(x => x.jedzie).length - a.dni.filter(x => x.jedzie).length);
-    const wiele = wars.length > 1;
-    const opisy = wars.map((w, i) => (wiele ? 'wariant ' + LITERY[i] : 'kursuje'));
-
-    if (wars[0].dni.length) {
-      const dniaWariantu = new Map();
-      wars.forEach((w, i) => w.dni.forEach(x => { if (x.jedzie && !dniaWariantu.has(klucz(x.d))) dniaWariantu.set(klucz(x.d), i); }));
-      cont.appendChild(el('h3', 'Kiedy kursuje'));
-      if (wiele) {
-        const leg = el('div', null, 'legenda');
-        wars.forEach((w, i) => { const s = el('span'); const k = el('i'); k.style.background = KOLORY[i % KOLORY.length]; s.append(k, 'wariant ' + LITERY[i]); leg.appendChild(s); });
-        cont.appendChild(leg);
-      }
-      cont.appendChild(kalendarz(wars[0].dni, dniaWariantu, opisy));
-    } else {
-      cont.appendChild(el('p', 'Brak danych o kalendarzu (nie znaleziono services.json).', 'opis'));
-    }
-
-    wars.forEach((w, i) => {
-      const bazowy = wars[0].r;
-      let tyt = wiele ? 'Wariant ' + LITERY[i] : 'Rozkład jazdy';
-      cont.appendChild(el('h3', tyt));
-      if (w.dni.length) cont.appendChild(el('p', 'Kursuje: ' + opisKursowania(w.dni), 'opis'));
-      if (i > 0) {
-        const ids = new Set(w.r.t.map(s => s[0])), idsB = new Set(bazowy.t.map(s => s[0]));
-        const bez = bazowy.t.filter(s => !ids.has(s[0])).map(s => s[1]);
-        const dod = w.r.t.filter(s => !idsB.has(s[0])).map(s => s[1]);
-        const roznice = [bez.length ? 'bez: ' + bez.join(', ') : '', dod.length ? 'dodatkowo: ' + dod.join(', ') : ''].filter(Boolean);
-        cont.appendChild(el('p', 'Względem wariantu A: ' + (roznice.length ? roznice.join(' · ') : 'te same stacje, inne godziny') + '.', 'opis'));
-      }
-      cont.appendChild(tabelaStacji(w.r));
-    });
-  }
+  const ile = x => x.dni.filter(d => d.jedzie).length;
+  const kierunki = [...mapa].map(([nazwa, war]) => [nazwa, [...war.values()].map(v => ({ ...v, dni: dniKursowania(v.sidy) })).sort((a, b) => ile(b) - ile(a))]);
+  rysuj(kierunki, 0, 0);
 }
 start();
 </script>

@@ -173,7 +173,7 @@ function paskiMiesiecy(dni) {
     const f = m.jade / m.razem, c = document.createElement('span');
     c.textContent = lit[m.nr];
     c.title = nazwy[m.nr] + ' ' + m.rok + ': ' + m.jade + ' z ' + m.razem + ' dni';
-    c.style.background = f > 0 ? 'rgba(0,87,184,' + (0.15 + 0.85 * f).toFixed(2) + ')' : '#eee';
+    c.style.background = f > 0 ? 'rgba(0,60,120,' + (0.15 + 0.85 * f).toFixed(2) + ')' : '#eee';
     c.style.color = f > 0.5 ? '#fff' : '#666';
     pasek.appendChild(c);
   }
@@ -199,3 +199,53 @@ function zbudujTabele(naglowki, wiersze, klasyWierszy) {
   return tab;
 }
 const najdluzszy = lista => lista.reduce((a, b) => (b.t.length > a.t.length ? b : a));
+
+// ===== etap 1: wspólne komponenty nowego wyglądu (klasy .ui-* w styl.css) =====
+// Nagłówek: strona nowego typu ma pusty kontener <div id="naglowek" data-aktywna="linie.html"></div>.
+// Funkcja wypełnia go automatycznie po wczytaniu strony; strony bez kontenera są pomijane.
+const MENU_GLOWNE = [
+  { href: 'index.html', tekst: 'Schemat' },
+  { href: 'linie.html', tekst: 'Linie' },
+  { href: 'zrodla.html', tekst: 'Źródła i prawa' },
+];
+function zbudujNaglowek(kontener, aktywna) {
+  if (!kontener) return;
+  const wew = document.createElement('div'); wew.className = 'ui-naglowek-w';
+
+  const marka = document.createElement('a'); marka.className = 'ui-marka'; marka.href = 'index.html';
+  const znak = document.createElement('span'); znak.className = 'ui-marka-tab'; znak.textContent = 'IC';
+  marka.append(znak, document.createTextNode('Połączenia PKP IC'));
+
+  const nav = document.createElement('nav'); nav.className = 'ui-nav'; nav.setAttribute('aria-label', 'Główne');
+  for (const m of MENU_GLOWNE) {
+    const a = document.createElement('a'); a.href = m.href; a.textContent = m.tekst;
+    if (m.href === aktywna) a.setAttribute('aria-current', 'page');
+    nav.appendChild(a);
+  }
+  wew.append(marka, nav);
+  kontener.className = 'ui-naglowek';
+  kontener.replaceChildren(wew);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const k = document.getElementById('naglowek');
+  if (k) zbudujNaglowek(k, k.dataset.aktywna);
+});
+
+// Plakietka linii: kod + kolor z linie.json (kolor/tekst są opcjonalne; bez nich szara).
+function plakietka(kod, kolor, kolorTekstu) {
+  const s = document.createElement('span');
+  s.className = 'ui-plakietka' + (kolor ? '' : ' ui-plakietka--szara');
+  if (kolor) s.style.setProperty('--kolor', kolor);
+  if (kolorTekstu) s.style.setProperty('--kolor-tekst', kolorTekstu);
+  s.textContent = kod;
+  return s;
+}
+// Stan strony w kontenerze: typ 'ladowanie' | 'brak' | 'blad'
+function pokazStan(kontener, typ, tekst) {
+  const d = document.createElement('div');
+  d.className = 'ui-stan' + (typ === 'blad' ? ' ui-stan--blad' : '');
+  d.setAttribute('role', typ === 'blad' ? 'alert' : 'status');
+  d.textContent = tekst || (typ === 'ladowanie' ? 'Wczytuję…' : typ === 'blad' ? 'Nie udało się wczytać danych.' : 'Brak danych.');
+  kontener.replaceChildren(d);
+  return d;
+}

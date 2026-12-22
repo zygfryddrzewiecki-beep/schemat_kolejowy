@@ -6,34 +6,37 @@
 <title>Schemat połączeń PKP Intercity</title>
 <link rel="stylesheet" href="styl.css">
 </head>
-<body>
-<div id="uklad">
-  <div id="schemat">Wczytuję schemat…</div>
-  <aside id="panel">
-    <nav id="menu"><a href="linie.html">Linie</a><a href="zrodla.html">Źródła i prawa</a></nav>
-    <div id="data-wiersz">
-      <button id="wczoraj" title="Poprzedni dzień" aria-label="Poprzedni dzień">‹</button>
-      <input id="data" type="date" aria-label="Data">
-      <button id="jutro" title="Następny dzień" aria-label="Następny dzień">›</button>
-      <button id="dzis">Dziś</button>
+<body class="ui mapa" data-stan="zwiniety">
+<div id="schemat">Wczytuję schemat…</div>
+<aside id="okno" aria-label="Odjazdy i pociągi">
+  <button id="uchwyt" type="button" aria-label="Zwiń lub rozwiń okno"></button>
+  <div class="o-szukaj">
+    <input id="szukaj" class="ui-pole" type="search" placeholder="Stacja lub linia" aria-label="Szukaj stacji lub linii na schemacie" autocomplete="off">
+    <div id="wyniki" hidden></div>
+  </div>
+  <div id="przewijane">
+    <div class="o-data">
+      <div id="data-wiersz">
+        <button class="ui-przycisk" id="wczoraj" aria-label="Poprzedni dzień">‹</button>
+        <input class="ui-pole" id="data" type="date" aria-label="Data">
+        <button class="ui-przycisk" id="jutro" aria-label="Następny dzień">›</button>
+        <button class="ui-przycisk" id="dzis">Dziś</button>
+      </div>
+      <div id="data-opis"></div>
     </div>
-    <div id="data-opis"></div>
-    <div id="wiersz-pomocniczy">
-      <details id="przew">
-        <summary id="przew-opis">Przewoźnicy</summary>
-        <div id="przew-lista"></div>
-      </details>
-      <button id="inne" title="Pociągi, które nie należą do żadnej linii ze schematu">Pociągi bez linii</button>
-    </div>
-    <button id="wroc" hidden>← Wróć</button>
-    <h2 id="tytul">Kliknij stację lub linię na schemacie</h2>
+    <button class="ui-przycisk" id="wroc" hidden>← Wróć</button>
+    <h2 id="tytul" class="ui-tab">Wybierz stację lub linię</h2>
     <div id="link-strony" hidden></div>
-    <div id="info">Zobaczysz tu odjazdy lub pociągi w wybranym dniu.</div>
+    <div id="info" role="status">Zobaczysz tu odjazdy lub pociągi w wybranym dniu.</div>
     <div id="chipy"></div>
-    <input id="filtr" type="search" placeholder="Filtry po przecinku: P12, Kraków, Wawel" hidden>
+    <input class="ui-pole" id="filtr" type="search" placeholder="Filtry po przecinku: P12, Kraków" aria-label="Filtry" hidden>
     <div id="tabela"></div>
-  </aside>
-</div>
+    <details id="legenda"><summary>Legenda</summary><div id="legenda-tresc"></div></details>
+    <details id="przew"><summary id="przew-opis">Przewoźnicy</summary><div id="przew-lista"></div></details>
+    <button class="ui-przycisk" id="inne">Pociągi bez linii</button>
+    <nav class="o-menu"><a href="linie.html">Linie</a><a href="zrodla.html">Źródła i prawa</a></nav>
+  </div>
+</aside>
 
 <script src="wspolne.js"></script>
 <script>
@@ -49,6 +52,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const kontener = document.getElementById('schemat');
 const tytul = document.getElementById('tytul');
 const linkStrony = document.getElementById('link-strony');
+let kolory = {};   // kod linii -> wpis z linie.json
 let ruch = null;   // obsługa przesuwania/przybliżania schematu (panZoom)
 function ustawLink(href, tekst) {   // odnośnik do osobnej strony linii/pociągu pod tytułem panelu
   linkStrony.replaceChildren();
@@ -177,6 +181,8 @@ function odznaczStacje() {
 }
 function resetPanelu(tytulTekst) {
   kurs = null;
+  if (document.body.dataset.stan === 'zwiniety' || !waski()) ustawStan('pol');
+  przewijane.scrollTop = 0;
   tytul.textContent = tytulTekst;
   ustawLink(null);
   info.textContent = 'Wczytuję…';
@@ -311,8 +317,9 @@ function tabelaOdjazdow(wiersze) {
     w.addEventListener('click', () => pokazKurs(o.l || '', o.k, o.p));
     w.appendChild(komorka('td', o.godzina, 'godz'));
     const p = komorka('td', o.pociag);
+    if (o.l) p.prepend(znaczek(o.l), ' ');
     if (!o.l && wieluPrzewoznikow) p.appendChild(male(nazwaPrzewoznika(o.p)));
-    else if (o.l && !o.pociag.includes(o.l)) p.appendChild(male('linia ' + o.l));
+    
     w.appendChild(p);
     const k = komorka('td', o.kierunek);
     if (wieleStacji && o.stacja) k.appendChild(male('odj. ze stacji: ' + o.stacja));
@@ -320,6 +327,74 @@ function tabelaOdjazdow(wiersze) {
     t.appendChild(w);
   });
   return t;
+}
+
+// ===== grupowanie odjazdów wg wspólnej trasy =====
+// Węzły: wspólny dojazd do węzła wystarcza do połączenia linii (nazwa węzła -> wzorzec nazwy stacji)
+const WEZLY = [
+  ['Warszawa', /^Warszawa (Centralna|Wschodnia|Zachodnia|Główna|Gdańska)/],
+  ['Łódź', /^Łódź (Fabryczna|Kaliska|Widzew)/],
+  ['Gdynia', /^Gdynia Główna/],
+  ['Białystok', /^Białystok$/],
+  ['Olsztyn', /^Olsztyn Główny/],
+  ['Szczecin', /^Szczecin Główny/],
+  ['Bydgoszcz', /^Bydgoszcz Główna/],
+  ['Kraków', /^Kraków Główny/],
+  ['Poznań', /^Poznań Główny/],
+  ['Wrocław', /^Wrocław Główny/],
+  ['Kielce', /^Kielce/],
+  ['Rzeszów', /^Rzeszów Główny/],
+  ['Katowice', /^Katowice$/],
+  ['Lublin', /^Lublin Główny/],
+  ['Gorzów Wielkopolski', /^Gorzów Wielkopolski$/],
+  ['Zielona Góra', /^Zielona Góra/],
+];
+const MIN_WSPOLNYCH = 3;   // tyle wspólnych stacji łączy linie także bez węzła
+const BLISKO = 4;          // wspólny odcinek musi się zaczynać wśród tylu pierwszych postojów obu tras
+const wezel = n => (WEZLY.find(w => w[1].test(n)) || [])[0];
+
+async function wczytajTrasy(w, odjazdy) {
+  await Promise.all(odjazdy.map(async o => {
+    const dane = await wczytajKursy(o.l || '', o.p);
+    const t = dane && dane.kursy[o.k] && dane.kursy[o.k].t;
+    const i = t ? t.findIndex(p => p[0] === w.id || p[1] === o.stacja) : -1;
+    o._t = i >= 0 ? t.slice(i + 1).map(p => p[1]) : null;
+  }));
+}
+function razem(a, b) {
+  const wspolne = a.filter(x => b.includes(x));
+  if (!wspolne.length || a.indexOf(wspolne[0]) >= BLISKO || b.indexOf(wspolne[0]) >= BLISKO) return false;
+  return wspolne.length >= MIN_WSPOLNYCH || wspolne.some(wezel);
+}
+function grupujTrasy(odjazdy) {
+  // jednostka = linia w jednym kierunku, reprezentowana przez najdłuższą trasę
+  const jedn = new Map();
+  for (const o of odjazdy) {
+    const k = o.l ? o.l + '|' + o.d : '|' + o.kierunek;
+    if (!jedn.has(k)) jedn.set(k, { trasa: [], wiersze: [] });
+    const u = jedn.get(k), t = o._t && o._t.length ? o._t : [o.kierunek];
+    u.wiersze.push(o);
+    if (t.length > u.trasa.length) u.trasa = t;
+  }
+  let grupy = [];
+  for (const u of jedn.values()) {
+    const pasuja = grupy.filter(g => g.some(v => razem(u.trasa, v.trasa)));
+    grupy = grupy.filter(g => !pasuja.includes(g));
+    grupy.push([u, ...pasuja.flat()]);
+  }
+  return grupy.map(g => {
+    const wiersze = g.flatMap(u => u.wiersze).sort((a, b) => a.godzina.localeCompare(b.godzina));
+    const wezly = WEZLY.map(w => w[0]).filter(n => g.every(u => u.trasa.some(x => wezel(x) === n)));
+    const licz = {};
+    wiersze.forEach(o => { const c = wezel(o.kierunek) || o.kierunek; licz[c] = (licz[c] || 0) + 1; });
+    const cele = Object.keys(licz).sort((a, b) => licz[b] - licz[a]);
+    const nazwyKier = [...new Set([...wezly, ...cele])];
+    return {
+      wiersze,
+      opis: 'W stronę: ' + nazwyKier.slice(0, 4).join(', ') + (nazwyKier.length > 4 ? ' i dalej' : ''),
+      linie: [...new Set(wiersze.map(o => o.l).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pl', { numeric: true }))
+    };
+  }).sort((a, b) => b.wiersze.length - a.wiersze.length);
 }
 
 function rysujStacje() {
@@ -335,7 +410,9 @@ function rysujStacje() {
   if (widok.odjazdy.some(o => !o.l)) kody.push('bez linii');
   kody.forEach(kod => {
     const aktywny = f.linie.includes(kod === 'bez linii' ? '' : kod.toLowerCase());
-    const b = komorka('button', kod, 'chip' + (aktywny ? ' aktywny' : ''));
+    const b = komorka('button', undefined, 'chip' + (aktywny ? ' aktywny' : ''));
+    b.appendChild(kod === 'bez linii' ? komorka('span', kod) : znaczek(kod));
+    b.setAttribute('aria-pressed', aktywny);
     b.title = (aktywny ? 'Wyłącz filtr ' : 'Filtruj: ') + kod;
     b.addEventListener('click', () => przelaczToken(kod));
     chipy.appendChild(b);
@@ -362,15 +439,23 @@ function rysujStacje() {
   } else if (!wybrane.length) {
     kon.appendChild(komorka('p', 'Brak wyników dla tych filtrów.', 'uwaga'));
   } else if (f.linie.length) {
-    // wybrane linie: osobna sekcja dla każdej, w niej dwa przeciwne kierunki
-    f.linie.forEach(kodMale => {
-      const wiersze = wybrane.filter(o => (o.l || '').toLowerCase() === kodMale);
-      const kodNazwa = kodMale ? (Array.from(widok.linie).find(l => l.toLowerCase() === kodMale) || kodMale) : '';
-      kon.appendChild(komorka('div', kodMale ? 'Linia ' + kodNazwa : 'Pociągi bez linii', 'sekcja linia'));
-      if (!wiersze.length) { kon.appendChild(komorka('p', 'Brak takich odjazdów tego dnia.', 'uwaga')); return; }
-      const grupy = podzielKierunki(wiersze, o => o.d, o => o.kierunek);
-      if (grupy.length === 1 && grupy[0].d === 0) { kon.appendChild(tabelaOdjazdow(wiersze)); return; }
-      grupy.forEach(g => { kon.appendChild(naglowekGrupy(g.opis, g.wiersze.length)); kon.appendChild(tabelaOdjazdow(g.wiersze)); });
+    // wybrane linie: wspólne sekcje dla linii, które jadą stąd razem
+    if (wybrane.some(o => o._t === undefined)) {
+      info.textContent = 'Wczytuję trasy…';
+      const moj = widok;
+      wczytajTrasy(moj, wybrane).then(() => { if (widok === moj) rysuj(); });
+      return;
+    }
+    f.linie.forEach(k => {
+      if (!wybrane.some(o => (o.l || '').toLowerCase() === k))
+        kon.appendChild(komorka('p', (k ? 'Linia ' + k.toUpperCase() : 'Pociągi bez linii') + ': brak takich odjazdów tego dnia.', 'uwaga'));
+    });
+    grupujTrasy(wybrane).forEach(g => {
+      const n = naglowekGrupy(g.opis, g.wiersze.length);
+      const z = komorka('div', undefined, 'o-linie');
+      g.linie.forEach(l => z.appendChild(znaczek(l)));
+      n.appendChild(z);
+      kon.append(n, tabelaOdjazdow(g.wiersze));
     });
   } else {
     kon.appendChild(tabelaOdjazdow(wybrane));
@@ -824,7 +909,22 @@ function panZoom(svg) {
   przycisk('⟲', 'Pokaż cały schemat', () => { zatrzymajInercje(); k = 1; tx = 0; ty = 0; zastosuj(); });
   svg.parentNode.appendChild(panel);
 
+  function pokaz(els) {   // wyśrodkuj i przybliż w części schematu niezasłoniętej przez okno
+    zatrzymajInercje(); nalozPrzeksztalcenie();
+    const rr = els.map(e => e.getBoundingClientRect());
+    if (!rr.length) return;
+    const l = Math.min(...rr.map(r => r.left)), p = Math.max(...rr.map(r => r.right));
+    const g = Math.min(...rr.map(r => r.top)), d = Math.max(...rr.map(r => r.bottom));
+    const x0 = waski() ? 0 : 400, w = innerWidth - x0, h = waski() ? innerHeight * 0.5 : innerHeight;
+    const nk = Math.min(4, Math.max(MIN, k * 0.8 * Math.min(w / (p - l), h / (d - g))));
+    const [sx, sy] = naSchemat((l + p) / 2, (g + d) / 2), [ax, ay] = naSchemat(x0 + w / 2, h / 2);
+    const wx = (sx - tx) / k, wy = (sy - ty) / k;
+    k = nk; tx = ax - wx * k; ty = ay - wy * k;
+    zastosuj();
+  }
+
   return {
+    pokaz,
     przeciagano: () => stan.przeciagano,
     dotyk: () => stan.dotyk,
     trwa: () => wskazniki.size > 0 && stan.przeciagano
@@ -936,17 +1036,84 @@ async function diagnoza() {
   console.log('DIAGNOZA', { brakDotyku, nadmiar, bezDanych, bezOdcinkow, ukryte });
 }
 
+// ===== okno (desktop) i bottom sheet (telefon): wspólne trzy stany =====
+const okno = document.getElementById('okno'), uchwyt = document.getElementById('uchwyt');
+const przewijane = document.getElementById('przewijane');
+const szukaj = document.getElementById('szukaj'), wyniki = document.getElementById('wyniki');
+function waski() { return matchMedia('(max-width: 700px)').matches; }
+function ustawStan(x) { document.body.dataset.stan = x; uchwyt.setAttribute('aria-expanded', x !== 'zwiniety'); }
+let chwyt = null, ciagniety = false;
+uchwyt.addEventListener('pointerdown', e => { chwyt = { y: e.clientY, h: okno.offsetHeight }; ciagniety = false; uchwyt.setPointerCapture(e.pointerId); });
+uchwyt.addEventListener('pointermove', e => {
+  if (!chwyt || !waski() || (!ciagniety && Math.abs(e.clientY - chwyt.y) < 8)) return;
+  ciagniety = true; okno.style.transition = 'none';
+  okno.style.height = Math.max(90, chwyt.h + chwyt.y - e.clientY) + 'px';
+});
+function pusc() {
+  if (ciagniety) {
+    const u = okno.offsetHeight / innerHeight;
+    ustawStan(u < 0.3 ? 'zwiniety' : u < 0.72 ? 'pol' : 'pelny');
+    okno.style.height = okno.style.transition = '';
+  }
+  chwyt = null;
+}
+uchwyt.addEventListener('pointerup', pusc);
+uchwyt.addEventListener('pointercancel', pusc);
+uchwyt.addEventListener('click', () => {
+  if (ciagniety) { ciagniety = false; return; }
+  const x = document.body.dataset.stan;
+  ustawStan(x === 'zwiniety' ? 'pol' : x === 'pol' && waski() ? 'pelny' : 'zwiniety');
+});
+
+// ===== szukanie na schemacie =====
+function znaczek(kod) { const l = kolory[kod]; return plakietka(kod, l && l.kolor, l && l.tekst); }
+function trafienia() {
+  const q = norm(szukaj.value.trim());
+  if (!q) return [];
+  const linie = Object.keys(segmenty).filter(k => norm(k).startsWith(q)).map(k => ({ kod: k }));
+  const stacje = Object.keys(stacjeEl).map(id => ({ id, n: nazwy[id] || id.replace(/_/g, ' ') }))
+    .filter(x => norm(x.n).includes(q))
+    .sort((a, b) => norm(b.n).startsWith(q) - norm(a.n).startsWith(q) || a.n.localeCompare(b.n, 'pl'));
+  return [...linie, ...stacje].slice(0, 8);
+}
+function wybierz(t) {
+  wyniki.hidden = true; szukaj.value = ''; szukaj.blur(); ustawStan('pol');
+  if (t.kod) { pokazLinie(t.kod); ruch.pokaz(segmenty[t.kod]); return; }
+  const hit = [...kontener.querySelectorAll('.hit')].find(h => h.dataset.id === t.id);
+  pokazStacje(hit); ruch.pokaz(hit._els);
+}
+szukaj.addEventListener('input', () => {
+  const lista = trafienia();
+  wyniki.replaceChildren(...lista.map(t => {
+    const b = komorka('button', t.kod ? undefined : t.n);
+    b.type = 'button';
+    if (t.kod) b.append(znaczek(t.kod), ' linia');
+    b.addEventListener('click', () => wybierz(t));
+    return b;
+  }));
+  if (!lista.length) wyniki.textContent = 'Nie ma takiej stacji ani linii na schemacie.';
+  wyniki.hidden = !szukaj.value.trim();
+  if (document.body.dataset.stan === 'zwiniety') ustawStan('pol');
+});
+szukaj.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && trafienia()[0]) wybierz(trafienia()[0]);
+  if (e.key === 'Escape') wyniki.hidden = true;
+});
+
 async function start() {
+  pokazStan(kontener, 'ladowanie', 'Wczytuję schemat…');
   try {
-    const [tekstSvg, n, sr, przew] = await Promise.all([
+    const [tekstSvg, n, sr, przew, spis] = await Promise.all([
       fetch(SVG_PLIK).then(r => { if (!r.ok) throw new Error('nie znaleziono ' + SVG_PLIK); return r.text(); }),
       wczytajPlik('stacje.json').then(x => x || {}),
       wczytajPlik('services.json'),
-      wczytajPlik('przewoznicy.json')
+      wczytajPlik('przewoznicy.json'),
+      wczytajPlik('linie.json')
     ]);
     if (!sr) throw new Error('nie znaleziono ' + FOLDER_JSON + 'services.json');
     if (!przew) throw new Error('nie znaleziono ' + FOLDER_JSON + 'przewoznicy.json');
     nazwy = n;
+    (spis || []).forEach(l => { kolory[l.kod] = l; });
     zbudujPrzewoznikow(przew);
 
     przygotujSerwisy(sr);
@@ -978,9 +1145,9 @@ async function start() {
     ustawDate(dzis());
     if (new URLSearchParams(location.search).has('diagnoza')) diagnoza();
   } catch (e) {
-    kontener.textContent = 'Nie udało się wczytać strony: ' + e.message +
+    pokazStan(kontener, 'blad', 'Nie udało się wczytać strony: ' + e.message +
       '. Jeśli brakuje plików w folderze wyników, uruchom ponownie skrypt gtfs_na_json.py. ' +
-      'Stronę otwieraj przez serwer (http://localhost:8000), a nie dwuklikiem na plik.';
+      'Stronę otwieraj przez serwer (http://localhost:8000), a nie dwuklikiem na plik.');
   }
 }
 start();
