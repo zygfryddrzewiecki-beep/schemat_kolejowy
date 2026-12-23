@@ -7,14 +7,16 @@
 <link rel="stylesheet" href="styl.css">
 </head>
 <body class="ui mapa" data-stan="zwiniety">
+<div id="naglowek" data-aktywna="index.html"></div>
 <div id="schemat">Wczytuję schemat…</div>
 <aside id="okno" aria-label="Odjazdy i pociągi">
   <button id="uchwyt" type="button" aria-label="Zwiń lub rozwiń okno"></button>
+  <div class="o-gora">
   <div class="o-szukaj">
+    <button class="ui-przycisk" id="szukaj-btn" type="button" aria-label="Szukaj stacji lub linii"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></button>
     <input id="szukaj" class="ui-pole" type="search" placeholder="Stacja lub linia" aria-label="Szukaj stacji lub linii na schemacie" autocomplete="off">
     <div id="wyniki" hidden></div>
   </div>
-  <div id="przewijane">
     <div class="o-data">
       <div id="data-wiersz">
         <button class="ui-przycisk" id="wczoraj" aria-label="Poprzedni dzień">‹</button>
@@ -22,8 +24,10 @@
         <button class="ui-przycisk" id="jutro" aria-label="Następny dzień">›</button>
         <button class="ui-przycisk" id="dzis">Dziś</button>
       </div>
-      <div id="data-opis"></div>
     </div>
+  </div>
+  <div id="przewijane">
+    <div id="data-opis"></div>
     <button class="ui-przycisk" id="wroc" hidden>← Wróć</button>
     <h2 id="tytul" class="ui-tab">Wybierz stację lub linię</h2>
     <div id="link-strony" hidden></div>
@@ -34,7 +38,6 @@
     <details id="legenda"><summary>Legenda</summary><div id="legenda-tresc"></div></details>
     <details id="przew"><summary id="przew-opis">Przewoźnicy</summary><div id="przew-lista"></div></details>
     <button class="ui-przycisk" id="inne">Pociągi bez linii</button>
-    <nav class="o-menu"><a href="linie.html">Linie</a><a href="zrodla.html">Źródła i prawa</a></nav>
   </div>
 </aside>
 
@@ -224,10 +227,14 @@ async function pokazStacje(hit) {
   rysuj();
 }
 
+// nagłówek okna: napis "Linia" i plakietka (jak na linie.html)
+function ustawTytulLinii(kod) { tytul.replaceChildren('Linia ', znaczek(kod)); }
+
 async function pokazLinie(kod) {
   odznaczStacje();
   widok = { typ: 'linia', kod, dane: null, brak: false, widoczne: [] };
-  resetPanelu('Linia ' + kod);
+  resetPanelu('');
+  ustawTytulLinii(kod);
   odswiezPodswietlenie();
   const moj = widok;
   const dane = await wczytajKursy(kod, '');
@@ -306,11 +313,25 @@ function naglowekGrupy(opis, ile) {
   return n;
 }
 
+// Pociągi powiązane: dopóki jadą razem, pokazujemy jeden wiersz z oboma kierunkami
+function polaczSklady(lista) {
+  const poK = new Map(lista.map(o => [o.k, o]));
+  const dodane = new Map();
+  const osobne = lista.filter(o => {
+    const g = o.w && poK.get(o.w);
+    if (!g || g.godzina !== o.godzina || g.stacja !== o.stacja) return true;
+    if (!dodane.has(o.w)) dodane.set(o.w, []);
+    dodane.get(o.w).push(o);
+    return false;
+  });
+  return osobne.map(o => (dodane.has(o.k) ? { ...o, razem: dodane.get(o.k) } : o));
+}
+
 function tabelaOdjazdow(wiersze) {
   const wieluPrzewoznikow = wybrani.size > 1;
   const wieleStacji = new Set(widok.odjazdy.map(o => o.stacja)).size > 1;
   const t = document.createElement('table');
-  wiersze.forEach(o => {
+  polaczSklady(wiersze).forEach(o => {
     const w = document.createElement('tr');
     w.className = 'klik';
     w.title = 'Pokaż trasę pociągu';
@@ -322,6 +343,14 @@ function tabelaOdjazdow(wiersze) {
     
     w.appendChild(p);
     const k = komorka('td', o.kierunek);
+    (o.razem || []).filter((c, i, l) => c.kierunek !== o.kierunek && l.findIndex(x => x.kierunek === c.kierunek) === i).forEach(c => {
+      const b = komorka('button', c.kierunek, 'czesc-skladu');
+      b.type = 'button';
+      b.style.cssText = 'font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer';
+      b.title = 'Pokaż trasę: ' + c.pociag;
+      b.addEventListener('click', e => { e.stopPropagation(); pokazKurs(c.l || '', c.k, c.p); });
+      k.append(' / ', b);
+    });
     if (wieleStacji && o.stacja) k.appendChild(male('odj. ze stacji: ' + o.stacja));
     w.appendChild(k);
     t.appendChild(w);
@@ -330,7 +359,7 @@ function tabelaOdjazdow(wiersze) {
 }
 
 // ===== grupowanie odjazdów wg wspólnej trasy =====
-// Węzły: wspólny dojazd do węzła wystarcza do połączenia linii (nazwa węzła -> wzorzec nazwy stacji)
+// Węzły: wspólny węzeł łączy trasy; węzeł tylko na jednej z nich przed wspólnym odcinkiem je rozdziela (nazwa węzła -> wzorzec nazwy stacji)
 const WEZLY = [
   ['Warszawa', /^Warszawa (Centralna|Wschodnia|Zachodnia|Główna|Gdańska)/],
   ['Łódź', /^Łódź (Fabryczna|Kaliska|Widzew)/],
@@ -350,7 +379,6 @@ const WEZLY = [
   ['Zielona Góra', /^Zielona Góra/],
 ];
 const MIN_WSPOLNYCH = 3;   // tyle wspólnych stacji łączy linie także bez węzła
-const BLISKO = 4;          // wspólny odcinek musi się zaczynać wśród tylu pierwszych postojów obu tras
 const wezel = n => (WEZLY.find(w => w[1].test(n)) || [])[0];
 
 async function wczytajTrasy(w, odjazdy) {
@@ -363,18 +391,24 @@ async function wczytajTrasy(w, odjazdy) {
 }
 function razem(a, b) {
   const wspolne = a.filter(x => b.includes(x));
-  if (!wspolne.length || a.indexOf(wspolne[0]) >= BLISKO || b.indexOf(wspolne[0]) >= BLISKO) return false;
+  if (!wspolne.length) return false;
+  // inny korytarz: przed pierwszą wspólną stacją jedna trasa ma węzeł, którego druga w ogóle nie ma (np. Kielce)
+  const inna = (t, druga) => t.slice(0, t.indexOf(wspolne[0])).map(wezel)
+    .some(w => w && !druga.some(x => wezel(x) === w));
+  if (inna(a, b) || inna(b, a)) return false;
   return wspolne.length >= MIN_WSPOLNYCH || wspolne.some(wezel);
 }
 function grupujTrasy(odjazdy) {
-  // jednostka = linia w jednym kierunku, reprezentowana przez najdłuższą trasę
+  // jednostka = jeden wariant dalszej trasy linii, bez postojów w mieście wybranej stacji
   const jedn = new Map();
   for (const o of odjazdy) {
-    const k = o.l ? o.l + '|' + o.d : '|' + o.kierunek;
-    if (!jedn.has(k)) jedn.set(k, { trasa: [], wiersze: [] });
-    const u = jedn.get(k), t = o._t && o._t.length ? o._t : [o.kierunek];
-    u.wiersze.push(o);
-    if (t.length > u.trasa.length) u.trasa = t;
+    const miasto = WEZLY.map(w => w[0]).find(n => o.stacja === n || (o.stacja || '').startsWith(n + ' '));
+    const trasa = (o._t && o._t.length ? o._t : [o.kierunek])
+      .filter(x => !(miasto && (x === miasto || x.startsWith(miasto + ' '))));
+    // pusta trasa = pociąg kończy bieg w tym mieście: wszystkie takie trafiają do jednej grupy
+    const k = trasa.length ? o.l + '|' + trasa.join('|') : '';
+    if (!jedn.has(k)) jedn.set(k, { trasa, wiersze: [] });
+    jedn.get(k).wiersze.push(o);
   }
   let grupy = [];
   for (const u of jedn.values()) {
@@ -430,8 +464,8 @@ function rysujStacje() {
   });
   const filtrowane = f.linie.length || f.frazy.length;
   info.textContent = filtrowane
-    ? wybrane.length + ' z ' + naDzien.length + ' odjazdów tego dnia'
-    : naDzien.length + ' odjazdów tego dnia';
+    ? polaczSklady(wybrane).length + ' z ' + polaczSklady(naDzien).length + ' odjazdów tego dnia'
+    : polaczSklady(naDzien).length + ' odjazdów tego dnia';
 
   const kon = document.createElement('div');
   if (!naDzien.length) {
@@ -451,7 +485,7 @@ function rysujStacje() {
         kon.appendChild(komorka('p', (k ? 'Linia ' + k.toUpperCase() : 'Pociągi bez linii') + ': brak takich odjazdów tego dnia.', 'uwaga'));
     });
     grupujTrasy(wybrane).forEach(g => {
-      const n = naglowekGrupy(g.opis, g.wiersze.length);
+      const n = naglowekGrupy(g.opis, polaczSklady(g.wiersze).length);
       const z = komorka('div', undefined, 'o-linie');
       g.linie.forEach(l => z.appendChild(znaczek(l)));
       n.appendChild(z);
@@ -488,7 +522,7 @@ function rysujLinie() {
   wroc.hidden = true;
   chipy.replaceChildren();
   filtr.hidden = false;
-  tytul.textContent = 'Linia ' + widok.kod;
+  ustawTytulLinii(widok.kod);
   ustawLink('linia.html?kod=' + encodeURIComponent(widok.kod), 'Otwórz stronę linii →');
   const f = parsujFiltr();
 
@@ -915,9 +949,9 @@ function panZoom(svg) {
     if (!rr.length) return;
     const l = Math.min(...rr.map(r => r.left)), p = Math.max(...rr.map(r => r.right));
     const g = Math.min(...rr.map(r => r.top)), d = Math.max(...rr.map(r => r.bottom));
-    const x0 = waski() ? 0 : 400, w = innerWidth - x0, h = waski() ? innerHeight * 0.5 : innerHeight;
+    const x0 = waski() ? 0 : 400, w = innerWidth - x0, y0 = kontener.getBoundingClientRect().top, h = waski() ? innerHeight * 0.5 : innerHeight - y0;
     const nk = Math.min(4, Math.max(MIN, k * 0.8 * Math.min(w / (p - l), h / (d - g))));
-    const [sx, sy] = naSchemat((l + p) / 2, (g + d) / 2), [ax, ay] = naSchemat(x0 + w / 2, h / 2);
+    const [sx, sy] = naSchemat((l + p) / 2, (g + d) / 2), [ax, ay] = naSchemat(x0 + w / 2, y0 + h / 2);
     const wx = (sx - tx) / k, wy = (sy - ty) / k;
     k = nk; tx = ax - wx * k; ty = ay - wy * k;
     zastosuj();
@@ -1082,6 +1116,10 @@ function wybierz(t) {
   const hit = [...kontener.querySelectorAll('.hit')].find(h => h.dataset.id === t.id);
   pokazStacje(hit); ruch.pokaz(hit._els);
 }
+// telefon: pole wyszukiwania chowa się pod przyciskiem z lupą
+const gora = document.querySelector('.o-gora');
+document.getElementById('szukaj-btn').addEventListener('click', () => { gora.classList.add('szuka'); szukaj.focus(); });
+szukaj.addEventListener('blur', () => { if (!szukaj.value.trim()) { gora.classList.remove('szuka'); wyniki.hidden = true; } });
 szukaj.addEventListener('input', () => {
   const lista = trafienia();
   wyniki.replaceChildren(...lista.map(t => {

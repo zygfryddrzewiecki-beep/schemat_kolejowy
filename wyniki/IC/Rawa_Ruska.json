@@ -1,1 +1,1 @@
-{"id": "Rawa_Ruska", "nazwa": "Rawa Ruska", "linie": ["P34"], "odjazdy": [{"godzina": "15:34", "stacja": "Рава-Руська", "pociag": "TLK 765 Wisłok (P34) Lublin Główny", "kierunek": "Lublin Główny", "s": "8", "k": "1371", "l": "P34", "d": -1}]}
+{"id": "Rawa_Ruska", "nazwa": "Rawa Ruska", "linie": ["P34"], "odjazdy": [{"godzina": "15:34", "stacja": "Рава-Руська", "pociag": "TLK 765 Wisłok (P34) Warszawa Wschodnia", "kierunek": "Warszawa Wschodnia", "s": "827", "k": "18133", "l": "P34", "d": -1}]}

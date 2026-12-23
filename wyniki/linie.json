@@ -76,15 +76,15 @@
  },
  {
   "kod": "P03",
-  "kursow": 44,
+  "kursow": 60,
   "pociagow": 14,
   "od": "Gdynia Główna",
   "do": "Zakopane",
   "takze": [
-   "Bielsko-Biała Główna",
-   "Wrocław Główny",
    "Jelenia Góra",
-   "Poznań Główny"
+   "Bielsko-Biała Główna",
+   "Poznań Główny",
+   "Wrocław Główny"
   ],
   "kolor": "#cf9487",
   "tekst": "#fff"
@@ -221,14 +221,13 @@
  },
  {
   "kod": "P19",
-  "kursow": 40,
+  "kursow": 52,
   "pociagow": 14,
-  "od": "Lublin Główny",
-  "do": "Kraków Główny",
+  "od": "Gliwice",
+  "do": "Lublin Główny",
   "takze": [
-   "Kielce Główne",
-   "Katowice",
-   "Gliwice"
+   "Kraków Główny",
+   "Katowice"
   ],
   "kolor": "#d05d60",
   "tekst": "#fff"
@@ -305,14 +304,15 @@
  },
  {
   "kod": "P30",
-  "kursow": 55,
+  "kursow": 65,
   "pociagow": 21,
-  "od": "Białystok",
-  "do": "Zakopane",
+  "od": "Gdynia Główna",
+  "do": "Krynica-Zdrój",
   "takze": [
-   "Kraków Główny",
-   "Krynica-Zdrój",
    "Warszawa Wschodnia",
+   "Białystok",
+   "Kraków Główny",
+   "Zakopane",
    "Wisła Uzdrowisko",
    "Vilnius",
    "Warszawa Główna",
@@ -362,17 +362,16 @@
  },
  {
   "kod": "P34",
-  "kursow": 22,
+  "kursow": 27,
   "pociagow": 14,
   "od": "Szczecin Główny",
   "do": "Rzeszów Główny",
   "takze": [
    "Warszawa Wschodnia",
-   "Piła Główna",
    "Kołobrzeg",
-   "Bydgoszcz Główna",
    "Рава-Руська",
-   "Lublin Główny"
+   "Bydgoszcz Główna",
+   "Piła Główna"
   ],
   "kolor": "#003c78",
   "tekst": "#fff"
@@ -606,16 +605,15 @@
  },
  {
   "kod": "Px04",
-  "kursow": 44,
+  "kursow": 50,
   "pociagow": 18,
   "od": "Vilnius",
   "do": "Zielona Góra Główna",
   "takze": [
    "Warszawa Wschodnia",
-   "Suwałki",
-   "Zbąszynek",
    "Gorzów Wielkopolski",
    "Białystok",
+   "Suwałki",
    "Poznań Główny"
   ],
   "kolor": "#31a9e0",

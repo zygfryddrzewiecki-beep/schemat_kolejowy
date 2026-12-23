@@ -44,6 +44,11 @@ przypisania_linii.csv - ręczne przypisanie pociągu do linii (ma pierwszeństwo
         8106/7;Ex11
         81*;Ex11
         28170/1;-          (myślnik = pociąg niesystemowy, bez linii)
+
+powiazane.csv - ręczne pary dla pociągów powiązanych, gdy nie mają wspólnej nazwy
+    (pary o tej samej nazwie są wykrywane same). Dwie kolumny oddzielone średnikiem, bez nagłówka:
+        numer pociągu głównego ; numer części odłączanej albo dołączanej (może zawierać *)
+        460;16171
 """
 import csv
 import difflib
@@ -56,6 +61,7 @@ import sys
 import zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from kolory_linii import dodaj_kolory      # kolory linii ze schematu (plik kolory_linii.py obok tego skryptu)
@@ -370,6 +376,158 @@ def kierunki_linii(kursy_linii):
     return wynik
 
 
+# ===== pociągi powiązane (część wagonów odłącza się albo dołącza po drodze) =====
+NIEDZIELONE = {"Ex03"}          # linie, których pociągi nigdy nie są dzielone
+MAKS_PRZERWA = 60               # min między przyjazdem a odjazdem części na stacji rozłączenia / połączenia
+MAKS_PRZERWA_RECZNA = 180       # to samo dla par z powiazane.csv
+
+
+def min_gtfs(t):
+    h, m = t.strip().split(":")[:2]
+    return int(h) * 60 + int(m)
+
+
+def przesun(st, doby):
+    wynik = dict(st)
+    for pole in ("arrival_time", "departure_time"):
+        t = (st.get(pole) or "").strip()
+        if t and doby:
+            m = min_gtfs(t) + doby * 1440
+            wynik[pole] = f"{m // 60:02d}:{m % 60:02d}:00"
+    return wynik
+
+
+def daty_serwisu(sid, calendar, wyjatki):
+    daty = set()
+    c = calendar.get(sid)
+    if c:
+        d, do = (datetime.strptime(c[x], "%Y%m%d").date() for x in ("start_date", "end_date"))
+        while d <= do:
+            if c.get(DNI_TYG[d.weekday()]) == "1":
+                daty.add(d)
+            d += timedelta(days=1)
+    w = wyjatki.get(sid, {"dod": [], "wyl": []})
+    for x in w["dod"]:
+        daty.add(datetime.strptime(x, "%Y%m%d").date())
+    for x in w["wyl"]:
+        daty.discard(datetime.strptime(x, "%Y%m%d").date())
+    return daty
+
+
+def nazwa_wlasna(trip, trasa):
+    """Nazwa pociągu bez kategorii, numeru i kodu linii, np. "malinowski"; "" dla pociągów bez nazwy."""
+    t = trip.get("trip_short_name") or trasa.get("route_short_name", "")
+    t = KOD_SLOWO.sub(" ", KOD_NAWIAS.sub(" ", NUMER.sub(" ", t)))
+    return " ".join(s for s in t.split() if s.upper() not in KATEGORIE).lower()
+
+
+def polacz_sklady(kursy, trips, routes, stops, calendar, wyjatki, wstepne):
+    """
+    Krótki kurs części składu (od stacji rozłączenia albo do stacji połączenia) dostaje pełną trasę
+    razem z odcinkiem pociągu głównego. Zmienia kursy, trips, wyjatki i wstepne.
+    Zwraca: czesci (kurs -> odcinki do liczenia odległości) i wspolne (kurs -> (kurs główny, od, do):
+    pozycje przystanków, z których odjeżdża się razem z pociągiem głównym).
+    """
+    reczne = [(w[0], w[1]) for w in wczytaj_csv("powiazane.csv") if len(w) >= 2 and w[1]]
+    info = {}
+    for tid in wstepne:
+        trip = trips[tid]
+        numer, kod, _ = wstepne[tid]
+        info[tid] = {
+            "numer": numer, "kod": kod,
+            "nazwa": nazwa_wlasna(trip, routes.get(trip["route_id"], {})),
+            "st": [st for _, st in kursy[tid]],
+            "stacje": [stops.get(st["stop_id"], "") for _, st in kursy[tid]],
+            "shape": trip.get("shape_id", ""),
+            "daty": daty_serwisu(trip.get("service_id", ""), calendar, wyjatki),
+        }
+    po_stacji = defaultdict(list)            # stacja pośrednia -> [(kurs, pozycja)]
+    for tid, a in info.items():
+        for i in range(1, len(a["st"]) - 1):
+            po_stacji[a["stacje"][i]].append((tid, i))
+
+    def para_reczna(glowny, czesc):
+        return any(fnmatch.fnmatchcase(glowny, g) and fnmatch.fnmatchcase(czesc, c) for g, c in reczne)
+
+    czesci, wspolne, znalezione, licznik = {}, {}, set(), 0
+    for tid, b in info.items():
+        kandydaci = []
+        for dolacza in (False, True):        # False: odłącza się na początku B, True: dołącza na końcu B
+            x = -1 if dolacza else 0
+            for atid, i in po_stacji.get(b["stacje"][x], []):
+                a = info[atid]
+                reczna = para_reczna(a["numer"], b["numer"])
+                if atid == tid or not (reczna or (b["nazwa"] and b["nazwa"] == a["nazwa"])):
+                    continue
+                if a["kod"] in NIEDZIELONE or b["kod"] in NIEDZIELONE:
+                    continue
+                # druga część musi jechać w inne miejsce niż pociąg główny
+                if b["stacje"][0 if dolacza else -1] in a["stacje"]:
+                    continue
+                ta = a["st"][i].get("departure_time" if dolacza else "arrival_time")
+                tb = b["st"][x].get("arrival_time" if dolacza else "departure_time")
+                if not ta or not tb:
+                    continue
+                roznica = min_gtfs(ta) - min_gtfs(tb) if dolacza else min_gtfs(tb) - min_gtfs(ta)
+                przerwa = roznica % 1440
+                if przerwa > (MAKS_PRZERWA_RECZNA if reczna else MAKS_PRZERWA):
+                    continue
+                kandydaci.append((przerwa, atid, i, dolacza, (przerwa - roznica) // 1440))
+        if not kandydaci:
+            continue
+        zostaje = set(b["daty"])
+        baza = trips[tid]
+
+        def nowy_kurs(nowy, daty, przystanki, headsign):
+            nonlocal licznik
+            licznik += 1
+            sid = f"powiazane:{licznik}"
+            wyjatki[sid] = {"dod": sorted(d.strftime("%Y%m%d") for d in daty), "wyl": []}
+            trips[nowy] = dict(baza, service_id=sid, trip_headsign=headsign)
+            kursy[nowy] = list(enumerate(przystanki))
+            wstepne[nowy] = wstepne[tid]
+
+        for _, atid, i, dolacza, doby in sorted(kandydaci, key=lambda k: (k[0], k[1])):
+            a = info[atid]
+            przes = timedelta(days=doby)
+            if dolacza:                      # daty i godziny w dobie części B
+                wziete = {d for d in zostaje if d + przes in a["daty"]}
+            else:                            # daty i godziny w dobie pociągu głównego
+                wziete = {d - przes for d in zostaje if d - przes in a["daty"]}
+            if not wziete:
+                continue
+            nowy = f"{tid}+{atid}"
+            headsign = baza.get("trip_headsign", "")
+            if dolacza:
+                wezel = dict(b["st"][-1], departure_time=przesun(a["st"][i], doby)["departure_time"])
+                przystanki = b["st"][:-1] + [wezel] + [przesun(s, doby) for s in a["st"][i + 1:]]
+                if headsign == b["stacje"][-1]:
+                    headsign = a["stacje"][-1]
+                odcinki = [(b["shape"], b["st"]), (a["shape"], a["st"][i:])]
+                wspolne[nowy] = (atid, len(b["st"]) - 1, len(przystanki))
+                zostaje -= wziete
+            else:
+                wezel = dict(a["st"][i], departure_time=przesun(b["st"][0], doby)["departure_time"])
+                przystanki = a["st"][:i] + [wezel] + [przesun(s, doby) for s in b["st"][1:]]
+                odcinki = [(a["shape"], a["st"][:i + 1]), (b["shape"], b["st"])]
+                wspolne[nowy] = (atid, 0, i)
+                zostaje -= {d + przes for d in wziete}
+            nowy_kurs(nowy, wziete, przystanki, headsign)
+            czesci[nowy] = [(sh, [s["stop_id"] for s in st]) for sh, st in odcinki]
+            znalezione.add((a["numer"], b["numer"], b["stacje"][-1 if dolacza else 0],
+                            "dołącza" if dolacza else "odłącza"))
+        if zostaje == b["daty"]:
+            continue
+        if zostaje:                          # dni, w które część jedzie bez pociągu głównego
+            nowy_kurs(tid + "+sam", zostaje, b["st"], baza.get("trip_headsign", ""))
+        del kursy[tid]
+    if znalezione:
+        print(f"Pociągi powiązane ({len(znalezione)} par):")
+        for g, c, stacja, co in sorted(znalezione):
+            print(f"   {c} {co} ({g}), {stacja}")
+    return czesci, wspolne
+
+
 def elementy_grupy(sciezka, id_grupy):
     korzen = ET.parse(sciezka).getroot()
     grupa = next((e for e in korzen.iter() if e.get("id") == id_grupy), None)
@@ -501,6 +659,22 @@ def main():
     if z_numeru:
         print(f"Kursy przypisane do linii na podstawie numeru pociągu: {z_numeru}")
 
+    czesci, wspolne = polacz_sklady(kursy, trips, routes, stops, calendar, wyjatki, wstepne)
+    nr_wg_tripu, do_oznaczenia = {}, []
+
+    def licz_dystanse(shape_id, stop_ids):
+        klucz_d = (shape_id, tuple(stop_ids))
+        if klucz_d not in cache_dystansow:
+            punkty = [wspolrzedne.get(x) for x in stop_ids]
+            km, dokladne = None, False
+            if all(punkty) and ksztalty.get(shape_id):
+                km = ksztalty[shape_id].dystanse(punkty)
+                dokladne = km is not None
+            if km is None and any(punkty):
+                km = odleglosc_prosta(punkty)
+            cache_dystansow[klucz_d] = (km, dokladne)
+        return cache_dystansow[klucz_d]
+
     indeksy = {}
 
     def indeks_serwisu(sid):
@@ -538,6 +712,7 @@ def main():
         idx = indeks_serwisu(trip.get("service_id", ""))
         nr_kursu += 1
         k = str(nr_kursu)
+        nr_wg_tripu[trip_id] = k
         kursy_przew[pid] += 1
 
         przystanki = []
@@ -547,18 +722,15 @@ def main():
                                czas(st.get("arrival_time")), czas(st.get("departure_time"))])
         rekord = {"p": nazwa_pociagu, "s": idx, "t": przystanki}
         if pid == domyslny:
-            stop_ids = [st["stop_id"] for _, st in lista]
-            klucz_d = (trip.get("shape_id", ""), tuple(stop_ids))
-            if klucz_d not in cache_dystansow:
-                punkty = [wspolrzedne.get(x) for x in stop_ids]
-                km, dokladne = None, False
-                if all(punkty) and ksztalty.get(klucz_d[0]):
-                    km = ksztalty[klucz_d[0]].dystanse(punkty)
-                    dokladne = km is not None
-                if km is None and any(punkty):
-                    km = odleglosc_prosta(punkty)
-                cache_dystansow[klucz_d] = (km, dokladne)
-            km, dokladne = cache_dystansow[klucz_d]
+            odcinki = czesci.get(trip_id) or [(trip.get("shape_id", ""), [st["stop_id"] for _, st in lista])]
+            km, dokladne = licz_dystanse(*odcinki[0])
+            for odcinek in odcinki[1:]:
+                km2, dokladne2 = licz_dystanse(*odcinek)
+                if km and km2 and km[-1] is not None:
+                    km = km + [None if x is None else km[-1] + x for x in km2[1:]]
+                else:
+                    km = None
+                dokladne = dokladne and dokladne2
             if km:
                 for pr, x in zip(przystanki, km):
                     pr.append(None if x is None else round(x, 2))
@@ -603,6 +775,13 @@ def main():
             if nastepna_doba(t):
                 o["n"] = 1
             odjazdy[(pid, s)].append(o)
+            glowny, od, do = wspolne.get(trip_id, ("", 0, 0))
+            if od <= i < do:
+                do_oznaczenia.append((o, glowny))
+
+    for o, glowny in do_oznaczenia:          # "w": kurs pociągu głównego, z którym ten jedzie razem
+        if glowny in nr_wg_tripu:
+            o["w"] = nr_wg_tripu[glowny]
 
     # kierunki pociągów na liniach
     kier = {kod: kierunki_linii(k_linii) for kod, k_linii in pliki_linii.items()}

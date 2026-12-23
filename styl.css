@@ -1,10 +1,4 @@
-/* =====================================================================
-   styl.css, etap 1 (fundament)
-   Część NOWA: tokeny, czcionka, komponenty. Używana przez strony z klasą body.ui.
-   Część STARA: reguły z poprzedniej wersji, oznaczone komentarzem  STARE  w każdej linii
-   z klamrą. Usuń je po przejściu wszystkich stron (etap 7):
-       grep -n "STARE" styl.css    (lub usuń cały blok między znacznikami KONIEC-STARE)
-   ===================================================================== */
+/* styl.css: wspólne style stron schematu PKP IC (komponenty .ui-*, sekcje dla poszczególnych stron) */
 
 /* ---------- czcionka EFN Tablica Drogowa ----------
    Plik: fonts/efn-tablica-drogowa.woff2 (obok styl.css). Rodzina pod dwiema nazwami,
@@ -153,12 +147,13 @@ body.ui .ui-nav a[aria-current="page"] { opacity: 1; background: rgba(255,255,25
 
 /* ---------- telefon: tabele zamieniają się w karty-wiersze (klasa .ui-tabela--karty) ---------- */
 @media (max-width: 700px) {
-  /* nagłówek na telefonie: marka nad menu, menu na całą szerokość, linki równo rozłożone */
-  .ui-naglowek-w { padding: 0 var(--odstep-2); gap: 0; }
-  body.ui .ui-marka { padding: var(--odstep-2) var(--odstep-2) 2px; }
-  .ui-nav { margin-left: 0; width: 100%; flex-wrap: nowrap; }
-  body.ui .ui-nav a { flex: 1; justify-content: center; text-align: center; padding: 8px 4px; border-radius: var(--promien) var(--promien) 0 0; font-size: 14px; }
-  body.ui .ui-nav a[aria-current="page"] { background: rgba(255,255,255,.14); }
+  /* nagłówek na telefonie: marka i przycisk ☰, lista odnośników rozwijana */
+  .ui-naglowek { position: relative; z-index: 10; }
+  .ui-naglowek-w { padding: 4px var(--odstep-2); }
+  body.ui .ui-marka { padding: var(--odstep-2); }
+  body.ui .ui-menu-btn { display: block; margin-left: auto; }
+  .ui-nav { display: none; position: absolute; top: 100%; right: 8px; flex-direction: column; min-width: 200px; margin: 0; padding: 6px; background: var(--granat); border-radius: var(--promien); box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+  .otwarte .ui-nav { display: flex; }
   body.ui .ui-main { padding: var(--odstep-3) var(--odstep-3) 40px; }
   .ui-tabela--karty thead { display: none; }
   .ui-tabela--karty, .ui-tabela--karty tbody, .ui-tabela--karty tr, .ui-tabela--karty td { display: block; width: 100%; }
@@ -169,7 +164,7 @@ body.ui .ui-nav a[aria-current="page"] { opacity: 1; background: rgba(255,255,25
 }
 
 /* ---------- etap 2: elementy list (linie.html i kolejne) ---------- */
-.ui-tabela th { position: static; }   /* nadpisuje stare "sticky" z reguły th (STARE) */
+.ui-tabela th { position: static; }
 .ui-male { display: block; color: var(--tekst-2); font-size: var(--skala-male); margin-top: 2px; }
 .ui-link-plakietka { text-decoration: none; display: inline-block; border-radius: 4px; }
 .ui-link-plakietka:hover .ui-plakietka { filter: brightness(1.12); }
@@ -290,7 +285,6 @@ body.mapa[data-stan="zwiniety"] #przewijane { display: none; }
 .mapa #tabela .o-linie { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .mapa #okno details, .mapa #inne { margin: 10px 0 0; }
 .mapa #legenda-tresc:empty::before { content: "Legenda pojawi się tutaj."; color: var(--tekst-2); font-size: 13px; }
-.o-menu { display: flex; gap: 16px; margin-top: 12px; }
 .mapa .zoom-przyciski { position: fixed; right: 12px; bottom: 12px; top: auto; left: auto; }
 @media (max-width: 700px) {
   #okno { left: 0; right: 0; bottom: 0; top: auto; width: auto; height: 50dvh; max-height: calc(100dvh - 8px); border-radius: 16px 16px 0 0; transition: height .2s; padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -308,130 +302,78 @@ body.ui .ui-main.ui-main--tekst { max-width: 720px; }
 .ui-sekcja .ui-h2 { margin: 0 0 var(--odstep-2); }
 .ui-sekcja p { margin: var(--odstep-2) 0 0; }
 
-/* =====================================================================
-   STARE: reguły z poprzedniej wersji styl.css (używane przez index.html,
-   linie.html, linia.html, pociag.html, zrodla.html dopóki nie są przerobione)
-   ===================================================================== */
-:root {   /* STARE */
-  --grubosc-podswietlenia: 6px;   /* grubość podświetlenia w jednostkach schematu */
-  --kolor-linii: #ffc400;         /* podświetlona linia */
-  --kolor-trasy: #ff6a00;         /* trasa pociągu */
+/* ---------- podstawy ---------- */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; font-family: system-ui, Arial, sans-serif; color: #222; }
+button { font: inherit; }
+
+/* ---------- schemat: klikanie i podświetlenia (index.html) ---------- */
+:root { --grubosc-podswietlenia: 6px; --kolor-linii: #ffc400; --kolor-trasy: #ff6a00; }
+#schemat { background: #fff; }
+#schemat svg { width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.hit, .hit-plakietka { fill: #000; fill-opacity: 0; cursor: pointer; pointer-events: all; }
+.hit-linia { fill: none; stroke: #000; stroke-opacity: 0; stroke-width: 8px; pointer-events: stroke; }
+.najechana, .najechana * { fill: #ffe680 !important; }
+.na-trasie, .na-trasie * { fill: #ff9a3c !important; }
+.wybrana, .wybrana * { fill: #ffc400 !important; }
+.pod-linia, .pod-trasa { fill: none; stroke: var(--kolor-linii); stroke-width: var(--grubosc-podswietlenia); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.pod-trasa { stroke: var(--kolor-trasy); }
+.zoom-przyciski { display: flex; flex-direction: column; gap: 6px; }
+.zoom-przyciski button { width: 44px; height: 44px; font-size: 22px; line-height: 1; padding: 0; border: 1px solid #bbb; border-radius: 8px; background: #fff; cursor: pointer; box-shadow: var(--cien); }
+
+/* ---------- zawartość okna (index.html): tabele, sekcje, przewoźnicy, diagnoza ---------- */
+.mapa table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mapa th { text-align: left; border-bottom: 2px solid #ccc; padding: 4px 6px; }
+.mapa td { border-bottom: 1px solid #eee; padding: 6px; vertical-align: top; }
+.ui-tabela td.godz, .mapa td.godz { font-weight: 700; white-space: nowrap; }
+.mapa td.liczba { text-align: right; white-space: nowrap; }
+.mapa tr.najszybszy td { background: #fff3d6; font-weight: 600; }
+.mapa .male { display: block; color: #777; font-size: 12px; margin-top: 2px; }
+.mapa .szary { color: #999; }
+.mapa .uwaga { font-size: 13px; color: #666; margin: 8px 0; }
+.mapa .podsumowanie { font-size: 13px; line-height: 1.55; margin-bottom: 10px; padding: 8px 10px; background: #fff; border: 1px solid var(--linia); border-radius: var(--promien); }
+.mapa .sekcja { margin: 12px 0 2px; padding: 7px 9px; background: #e9e9ee; border-radius: 6px; font-weight: 600; font-size: 14px; }
+.mapa .sekcja .male { font-weight: 400; }
+#przew { font-size: 13px; }
+#przew summary, #legenda summary { cursor: pointer; padding: 6px 0; }
+#przew-lista { max-height: 180px; overflow-y: auto; border: 1px solid var(--linia); border-radius: 6px; padding: 6px 8px; background: #fff; }
+#przew-lista label { display: block; padding: 2px 0; cursor: pointer; }
+#link-strony { margin: 2px 0 8px; font-size: 14px; }
+#link-strony a { color: var(--granat); text-decoration: none; font-weight: 600; }
+.diag h3 { margin: 14px 0 4px; font-size: 15px; }
+.diag ul { margin: 0; padding-left: 18px; font-size: 13px; }
+
+/* ---------- menu i pasek na schemacie, górny wiersz okienka ---------- */
+.ui-menu-btn { display: none; width: 44px; height: 44px; padding: 0; font-size: 22px; color: #fff; background: var(--granat); border: 0; border-radius: var(--promien); cursor: pointer; }
+.o-data { padding: 0 12px 6px; }
+#szukaj-btn { display: none; }
+@media (min-width: 701px) {
+  body.mapa { --pasek: 52px; }
+  .mapa .ui-naglowek { position: fixed; z-index: 10; top: 0; left: 0; right: 0; height: var(--pasek); }
+  .mapa .ui-naglowek-w { height: 100%; }
+  .mapa #schemat { top: var(--pasek); }
+  .mapa #okno { top: calc(var(--pasek) + 12px); max-height: calc(100dvh - var(--pasek) - 24px); }
+  body.mapa[data-stan="zwiniety"] .o-data { display: none; }
 }
-* { box-sizing: border-box; }   /* STARE */
-html, body { height: 100%; margin: 0; font-family: system-ui, Arial, sans-serif; color: #222; }   /* STARE */
+@media (max-width: 700px) {
+  .mapa .ui-naglowek { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: 8px; background: none; box-shadow: none; }
+  .mapa .ui-naglowek-w { padding: 0; }
+  body.mapa .ui-marka { display: none; }
+  .mapa .ui-menu-btn { box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+  .mapa .ui-nav { top: 50px; right: 0; }
+  body.mapa #okno { max-height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)); }
+  body.mapa[data-stan="pelny"] #okno { height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)); }
 
-#uklad { display: grid; grid-template-columns: 1fr 410px; height: 100%; }   /* STARE */
-#schemat { position: relative; overflow: hidden; background: #ffffff; }   /* STARE */
-#schemat svg { width: 100%; height: 100%; display: block; }   /* STARE */
-
-#panel { border-left: 1px solid #ddd; padding: 16px; background: #fff;   /* STARE */
-         display: flex; flex-direction: column; overflow: hidden; }
-#tabela { flex: 1; min-height: 0; overflow-y: auto; }   /* STARE */
-
-#data-wiersz { display: flex; gap: 6px; align-items: stretch; }   /* STARE */
-#data-wiersz input { flex: 1; padding: 8px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; min-width: 0; }   /* STARE */
-button { font: inherit; }   /* STARE */
-#data-wiersz button { padding: 0 12px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; background: #f4f4f4; cursor: pointer; }   /* STARE */
-#data-wiersz button:hover { background: #e8e8e8; }   /* STARE */
-#data-opis { font-size: 13px; color: #666; margin: 6px 0 8px; }   /* STARE */
-
-#wiersz-pomocniczy { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; flex-wrap: wrap; }   /* STARE */
-#inne { font-size: 13px; padding: 4px 10px; border: 1px solid #ccc; border-radius: 14px; background: #fff; cursor: pointer; color: #444; }   /* STARE */
-#inne:hover { background: #f0f0f0; }   /* STARE */
-details#przew { font-size: 13px; flex: 1; min-width: 160px; }   /* STARE */
-details#przew summary { cursor: pointer; padding: 4px 0; color: #444; }   /* STARE */
-#przew-lista { max-height: 180px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; padding: 6px 8px; background: #fafafa; }   /* STARE */
-#przew-lista label { display: block; padding: 2px 0; cursor: pointer; }   /* STARE */
-
-#wroc { align-self: flex-start; margin-bottom: 8px; padding: 4px 10px; border: 1px solid #bbb; border-radius: 6px; background: #f4f4f4; cursor: pointer; }   /* STARE */
-#panel h2 { margin: 0 0 4px; font-size: 21px; line-height: 1.2; }   /* STARE */
-#info { color: #666; font-size: 14px; margin-bottom: 8px; }   /* STARE */
-#chipy { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }   /* STARE */
-.chip { padding: 3px 10px; border: 1px solid #c9c9c9; background: #fff; border-radius: 14px; cursor: pointer; font-size: 13px; font-weight: 600; color: #444; }   /* STARE */
-.chip:hover { background: #f3f3f3; }   /* STARE */
-.chip.aktywny { border-color: #e0a800; background: #ffe9a0; color: #000; }   /* STARE */
-#filtr { width: 100%; padding: 8px; font-size: 15px; margin-bottom: 10px; border: 1px solid #bbb; border-radius: 6px; }   /* STARE */
-
-table { width: 100%; border-collapse: collapse; font-size: 14px; }   /* STARE */
-th { text-align: left; border-bottom: 2px solid #ccc; padding: 4px 6px; position: sticky; top: 0; background: #fff; }   /* STARE */
-td { border-bottom: 1px solid #eee; padding: 6px; vertical-align: top; }   /* STARE */
-tr.klik { cursor: pointer; }   /* STARE */
-tr.klik:hover td { background: #fff8e1; }   /* STARE */
-td.godz { font-weight: 700; white-space: nowrap; font-size: 16px; }   /* STARE */
-.male { display: block; color: #777; font-size: 12px; margin-top: 2px; }   /* STARE */
-.szary { color: #999; }   /* STARE */
-td.liczba { text-align: right; white-space: nowrap; }   /* STARE */
-tr.najszybszy td { background: #fff3d6; font-weight: 600; }   /* STARE */
-.podsumowanie { font-size: 13px; line-height: 1.55; margin-bottom: 10px; padding: 8px 10px; background: #f6f6f6; border-radius: 6px; }   /* STARE */
-
-.sekcja { margin: 12px 0 2px; padding: 7px 9px; background: #f3f3f3; border-radius: 6px; font-weight: 600; font-size: 14px; }   /* STARE */
-.sekcja .male { font-weight: 400; }   /* STARE */
-.sekcja.linia { background: #fff1c2; font-size: 15px; }   /* STARE */
-.uwaga { font-size: 13px; color: #666; margin: 8px 0; }   /* STARE */
-.diag h3 { margin: 14px 0 4px; font-size: 15px; }   /* STARE */
-.diag ul { margin: 0; padding-left: 18px; font-size: 13px; }   /* STARE */
-
-/* klikalne stacje i linie (niewidoczne pola kliknięcia) */
-.hit { fill: #000; fill-opacity: 0; cursor: pointer; pointer-events: all; }   /* STARE */
-.hit-plakietka { fill: #000; fill-opacity: 0; cursor: pointer; pointer-events: all; }   /* STARE */
-.hit-linia { fill: none; stroke: #000; stroke-opacity: 0; stroke-width: 8px; pointer-events: stroke; }   /* STARE */
-.najechana, .najechana * { fill: #ffe680 !important; }   /* STARE */
-.na-trasie, .na-trasie * { fill: #ff9a3c !important; }   /* STARE */
-.wybrana, .wybrana * { fill: #ffc400 !important; }   /* STARE */
-
-/* podświetlenia linii i trasy: pełne krycie, grubość max 6 jednostek schematu */
-.pod-linia { fill: none; stroke: var(--kolor-linii); stroke-width: var(--grubosc-podswietlenia);   /* STARE */
-             stroke-opacity: 1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.pod-trasa { fill: none; stroke: var(--kolor-trasy); stroke-width: var(--grubosc-podswietlenia);   /* STARE */
-             stroke-opacity: 1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-
-@media (max-width: 800px) {   /* STARE */
-  #uklad { grid-template-columns: 1fr; grid-template-rows: 1fr 55%; }   /* STARE */
-  #panel { border-left: 0; border-top: 1px solid #ddd; padding: 10px 12px; }   /* STARE */
+  .o-gora { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 8px 8px; }
+  .o-szukaj { position: static; padding: 0; }
+  #szukaj-btn { display: grid; place-items: center; width: 44px; padding: 0; }
+  #szukaj { display: none; }
+  .o-gora.szuka .o-szukaj { flex: 1; }
+  .o-gora.szuka #szukaj { display: block; }
+  .o-gora.szuka #szukaj-btn, .o-gora.szuka .o-data { display: none; }
+  .o-data { flex: 1; min-width: 0; padding: 0; }
+  .mapa #data-wiersz { gap: 4px; }
+  .mapa #data-wiersz .ui-przycisk { padding: 0 10px; min-width: 36px; }
+  .mapa #data { flex: 1; min-width: 0; padding: 0 6px; }
+  #wyniki { left: 8px; right: 8px; }
 }
-
-/* ===== podstrony (linie.html, linia.html, pociag.html, zrodla.html) ===== */
-body.strona { height: auto; background: #fafafa; }   /* STARE */
-.strona main { max-width: 900px; margin: 0 auto; padding: 16px 16px 48px; background: #fff; min-height: 100vh; }   /* STARE */
-.strona nav { display: flex; gap: 16px; padding: 10px 0 14px; border-bottom: 1px solid #ddd; margin-bottom: 16px; font-size: 15px; }   /* STARE */
-.strona nav a { color: #444; text-decoration: none; }   /* STARE */
-.strona nav a:hover, .strona nav a.biezaca { color: #000; font-weight: 600; }   /* STARE */
-.strona h1 { font-size: 26px; margin: 8px 0; }   /* STARE */
-.strona .opis { color: #666; font-size: 14px; margin: 0 0 14px; }   /* STARE */
-.strona input[type=search] { width: 100%; padding: 8px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; margin-bottom: 12px; }   /* STARE */
-.strona table { border-collapse: collapse; width: 100%; font-size: 15px; }   /* STARE */
-.strona th { text-align: left; padding: 6px 8px; border-bottom: 2px solid #ccc; font-size: 13px; color: #555; }   /* STARE */
-.strona td { padding: 6px 8px; border-bottom: 1px solid #eee; }   /* STARE */
-.strona td.liczba, .strona th.liczba { text-align: right; }   /* STARE */
-.strona td a { color: #0057b8; text-decoration: none; font-weight: 600; }   /* STARE */
-.strona td a:hover { text-decoration: underline; }   /* STARE */
-.strona footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #ddd; font-size: 13px; color: #666; }   /* STARE */
-.strona footer a { color: #666; }   /* STARE */
-.strona .pasek { display: flex; gap: 2px; margin-top: 4px; }   /* STARE */
-.strona .pasek span { width: 16px; height: 14px; border-radius: 2px; font-size: 9px; line-height: 14px; text-align: center; cursor: default; }   /* STARE */
-.strona small.takze { display: block; color: #777; font-size: 12px; margin-top: 2px; }   /* STARE */
-.strona details { margin: 6px 0; }   /* STARE */
-.strona summary { cursor: pointer; padding: 4px 0; }   /* STARE */
-.strona summary small { color: #777; }   /* STARE */
-.strona h2 { font-size: 19px; margin: 26px 0 6px; }   /* STARE */
-.strona h3 { font-size: 15px; margin: 18px 0 6px; }   /* STARE */
-.strona .kalendarz { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 12px; }   /* STARE */
-.strona .miesiac { width: 154px; }   /* STARE */
-.strona .mies-tyt { font-size: 12px; font-weight: 600; margin-bottom: 3px; color: #444; }   /* STARE */
-.strona .siatka { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }   /* STARE */
-.strona .siatka span { height: 19px; line-height: 19px; text-align: center; font-size: 10px; border-radius: 2px; color: #999; background: #f3f3f3; }   /* STARE */
-.strona .siatka span:empty { background: none; }   /* STARE */
-.strona .siatka span.dt { background: none; color: #aaa; font-size: 9px; height: 14px; line-height: 14px; }   /* STARE */
-.strona .siatka span.jedzie { color: #fff; font-weight: 600; }   /* STARE */
-.strona .legenda { font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0; }   /* STARE */
-.strona .legenda i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }   /* STARE */
-
-/* ===== schemat: dotyk, przyciski przybliżania, menu ===== */
-#schemat svg { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }   /* STARE */
-.zoom-przyciski { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; }   /* STARE */
-.zoom-przyciski button { width: 40px; height: 40px; font-size: 22px; line-height: 1; padding: 0; border: 1px solid #bbb; border-radius: 8px; background: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.2); }   /* STARE */
-#menu { display: flex; gap: 16px; font-size: 14px; margin-bottom: 10px; }   /* STARE */
-#menu a, #link-strony a { color: #0057b8; text-decoration: none; font-weight: 600; }   /* STARE */
-#menu a:hover, #link-strony a:hover { text-decoration: underline; }   /* STARE */
-#link-strony { margin: 2px 0 8px; font-size: 14px; }   /* STARE */
-/* ===== KONIEC-STARE ===== */

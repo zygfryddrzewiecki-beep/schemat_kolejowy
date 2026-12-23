@@ -14,10 +14,10 @@
   <h1 class="ui-h1 ui-h1-linia" id="tytul">Pociąg</h1>
   <p class="ui-opis" id="opis"></p>
   <div class="ui-uklad">
-    <!-- 4c: miejsce na widok trasy; przyszły kod wypełni #trasa -->
+    <!-- widok trasy: trasy/trasa_<kod linii>.svg -->
     <details class="ui-trasa" id="trasa-sekcja">
       <summary>Trasa pociągu</summary>
-      <div id="trasa">Widok trasy pojawi się tutaj.</div>
+      <div id="trasa">Wczytywanie trasy…</div>
     </details>
     <div id="tresc"></div>
   </div>
@@ -30,6 +30,44 @@ const MIESIACE = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 
 const LITERY = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const el = (tag, tekst, klasa) => komorka(tag, tekst ?? undefined, klasa);
 const tresc = document.getElementById('tresc');
+const sekcjaTrasy = document.getElementById('trasa-sekcja');
+const MARGINES_TRASY = 20;
+
+// viewBox = obszar treści + margines; liczony tylko przy otwartej sekcji (ukryty SVG ma zerowe wymiary)
+function dopasujWidok() {
+  const svg = sekcjaTrasy.querySelector('#trasa > svg');
+  if (!sekcjaTrasy.open || !svg) return;
+  const b = svg.getBBox(), M = MARGINES_TRASY;
+  if (b.width && b.height) svg.setAttribute('viewBox', [b.x - M, b.y - M, b.width + 2 * M, b.height + 2 * M].join(' '));
+}
+
+// drugi przebieg po załadowaniu czcionki, bo zmienia ona szerokość napisów
+function odswiezWidok() {
+  dopasujWidok();
+  document.fonts.ready.then(dopasujWidok);
+}
+sekcjaTrasy.addEventListener('toggle', odswiezWidok);
+
+async function wczytajTrase(kod) {
+  const kontener = document.getElementById('trasa');
+  if (!kod) { kontener.textContent = 'Brak widoku trasy dla tego pociągu.'; return; }
+  try {
+    const res = await fetch('trasy/trasa_' + encodeURIComponent(kod) + '.svg');
+    if (!res.ok) throw new Error(res.status);
+    const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
+    if (doc.documentElement.nodeName !== 'svg') throw new Error('svg');
+    const svg = document.importNode(doc.documentElement, true);
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Widok trasy linii ' + kod);
+    svg.style.cssText = 'display:block;width:100%;height:auto';
+    kontener.replaceChildren(svg);
+    odswiezWidok();
+  } catch {
+    kontener.textContent = 'Widok trasy dla tej linii nie jest jeszcze dostępny.';
+  }
+}
 
 function chipy(etykiety, wybrany, naKlik) {
   const box = el('div', null, 'ui-chipy');
@@ -167,6 +205,7 @@ async function start() {
   const kursy = dane ? Object.values(dane.kursy).filter(r => rozbierzNazwe(r.p, '').numer.replace('/', '-') === nr) : [];
   if (!kursy.length) return brak('Nie znaleziono takiego pociągu. Wybierz go z listy linii.');
   if (sr) przygotujSerwisy(sr);
+  wczytajTrase(linia);
 
   const wz = najdluzszy(kursy), n = rozbierzNazwe(wz.p, wz.t[wz.t.length - 1][1]);
   const tytul = n.kat + ' ' + n.numer + (n.nazwa ? ' ' + n.nazwa : '');

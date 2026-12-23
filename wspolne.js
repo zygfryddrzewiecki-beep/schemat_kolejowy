@@ -222,7 +222,16 @@ function zbudujNaglowek(kontener, aktywna) {
     if (m.href === aktywna) a.setAttribute('aria-current', 'page');
     nav.appendChild(a);
   }
-  wew.append(marka, nav);
+  // przycisk menu (widoczny tylko na telefonie)
+  const menu = document.createElement('button'); menu.type = 'button'; menu.className = 'ui-menu-btn';
+  menu.textContent = '☰'; menu.setAttribute('aria-label', 'Menu');
+  const ustaw = x => { kontener.classList.toggle('otwarte', x); menu.setAttribute('aria-expanded', x); };
+  menu.addEventListener('click', () => ustaw(!kontener.classList.contains('otwarte')));
+  document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !nav.contains(e.target)) ustaw(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') ustaw(false); });
+  menu.setAttribute('aria-expanded', false);
+
+  wew.append(marka, menu, nav);
   kontener.className = 'ui-naglowek';
   kontener.replaceChildren(wew);
 }
