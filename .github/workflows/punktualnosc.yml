@@ -1,0 +1,53 @@
+# Codzienne zbieranie opóźnień. Miejsce w repozytorium: .github/workflows/punktualnosc.yml
+# Wymaga sekretu PLK_API_KEY (Settings -> Secrets and variables -> Actions).
+name: Punktualnosc
+
+on:
+  schedule:
+    - cron: '23 1,13 * * *'    # czas UTC: zimą 02:23 i 14:23 w Polsce, latem godzinę później
+  workflow_dispatch:           # przycisk "Run workflow" do uruchomienia ręcznego
+
+permissions:
+  contents: write              # zapis archiwum w repozytorium
+  pages: write                 # odświeżenie strony GitHub Pages
+
+concurrency:
+  group: punktualnosc
+
+jobs:
+  zbieraj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Pobierz opóźnienia
+        env:
+          PLK_API_KEY: ${{ secrets.PLK_API_KEY }}
+        run: python zbieraj_opoznienia.py
+
+      - name: Przelicz statystyki
+        if: ${{ !cancelled() }}      # także po częściowo nieudanym pobraniu
+        run: python statystyki_opoznien.py
+
+      - name: Zapisz w repozytorium i odśwież stronę
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add archiwum wyniki/punktualnosc.json wyniki/punktualnosc_bez_linii.csv
+          if git diff --cached --quiet; then
+            echo "Brak nowych danych."
+            exit 0
+          fi
+          git commit -m "Punktualność: aktualizacja danych"
+          git pull --rebase
+          git push
+          # commit wykonany przez Actions sam nie przebudowuje strony, trzeba o to poprosić
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
