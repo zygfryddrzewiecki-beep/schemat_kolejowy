@@ -1,4 +1,4 @@
-// Wspólny kod dla wszystkich stron (index.html, linie.html, linia.html, pociag.html).
+// Wspólny kod dla wszystkich stron (index.html, linie.html, linia.html, pociag.html, punktualnosc.html).
 // Strony ładują go przed własnym skryptem (znacznik script z src="wspolne.js").
 
 const FOLDER_JSON = 'wyniki/';    // folder z plikami JSON ze skryptu gtfs_na_json.py
@@ -206,6 +206,7 @@ const najdluzszy = lista => lista.reduce((a, b) => (b.t.length > a.t.length ? b 
 const MENU_GLOWNE = [
   { href: 'index.html', tekst: 'Schemat' },
   { href: 'linie.html', tekst: 'Linie' },
+  { href: 'punktualnosc.html', tekst: 'Punktualność' },
   { href: 'zrodla.html', tekst: 'Źródła i prawa' },
 ];
 function zbudujNaglowek(kontener, aktywna) {

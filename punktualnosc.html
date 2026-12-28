@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#003c78">
+<title>Punktualność – PKP Intercity</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body class="ui">
+<div id="naglowek" data-aktywna="punktualnosc.html"></div>
+<main class="ui-main">
+  <h1 class="ui-h1">Punktualność</h1>
+  <p class="ui-opis" id="opis">Wczytuję…</p>
+  <div class="ui-chipy" role="group" aria-label="Sposób wyświetlania">
+    <button type="button" class="ui-chip" data-widok="pociagi">Pociągi</button>
+    <button type="button" class="ui-chip" data-widok="linie">Linie</button>
+  </div>
+  <div class="ui-szukaj">
+    <label for="szukaj" class="ui-etykieta-ukryta">Szukaj pociągu, linii lub stacji</label>
+    <input type="search" id="szukaj" class="ui-pole" autocomplete="off"
+           placeholder="Numer, nazwa, linia lub stacja, np. P12">
+  </div>
+  <div class="ui-sortowanie" id="sortowanie" role="group" aria-label="Sortowanie"></div>
+  <div class="ui-legenda" id="legenda" aria-hidden="true"></div>
+  <div id="lista"></div>
+  <footer class="ui-stopka">Dane o opóźnieniach: PKP Polskie Linie Kolejowe S.A., przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
+</main>
+<script src="wspolne.js"></script>
+<script>
+// punkty gradientu: [minuty, kolor]
+const GRADIENT = [[-3, '#55a6ee'], [0, '#93cf82'], [15, '#ffdc3c'], [30, '#ff9a2e'], [60, '#e5383b']];
+const KOLOR_KRATKI = '#003c78';   // jeden kolor wszystkich kratek
+const OPISY = ['przed czasem', 'od 0 do 5 min', 'ponad 5 do 10 min', 'ponad 10 do 20 min', 'ponad 20 do 30 min',
+  'ponad 30 do 40 min', 'ponad 40 do 50 min', 'ponad 50 do 60 min', 'ponad 60 min'];
+
+const lista = document.getElementById('lista');
+const pole = document.getElementById('szukaj');
+let dane = null, liniePoKodzie = new Map();
+let widok = new URLSearchParams(location.search).get('widok') === 'linie' ? 'linie' : 'pociagi';
+let sortuj = 'sr';  // 'sr' | 'nazwa' | 'linia'
+let kierunek = 1;   // 1 = rosnąco, -1 = malejąco
+
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mieszaj = (a, b, t) => 'rgb(' + rgb(a).map((x, i) => Math.round(x + (rgb(b)[i] - x) * t)).join(',') + ')';
+function kolorMinut(m) {
+  if (m <= GRADIENT[0][0]) return mieszaj(GRADIENT[0][1], GRADIENT[0][1], 0);
+  for (let i = 1; i < GRADIENT.length; i++) {
+    const [b, kb] = GRADIENT[i], [a, ka] = GRADIENT[i - 1];
+    if (m <= b) return mieszaj(ka, kb, (m - a) / (b - a));
+  }
+  return mieszaj(GRADIENT.at(-1)[1], GRADIENT.at(-1)[1], 0);
+}
+// kratka: im większy udział kursów, tym ciemniejsza
+function kratki(w) {
+  const box = komorka('div', undefined, 'ui-kratki');
+  box.setAttribute('role', 'img');
+  const opisy = [];
+  w.k.forEach((ile, i) => {
+    const c = komorka('span'), udzial = ile / w.n;
+    const tekst = OPISY[i] + ': ' + Math.round(100 * udzial) + '% (' + ile + ' z ' + w.n + ')';
+    c.title = tekst;
+    if (ile) {
+      c.style.background = 'color-mix(in srgb, ' + KOLOR_KRATKI + ' ' + Math.round(12 + 88 * udzial) + '%, #eceef1)';
+      opisy.push(tekst);
+    }
+    box.appendChild(c);
+  });
+  box.setAttribute('aria-label', opisy.join('; '));
+  return box;
+}
+
+function etykietyKratek() {
+  const box = komorka('div', undefined, 'ui-kratki ui-kratki--nagl');
+  dane.przedzialy.forEach((t, i) => { const s = komorka('span', t); s.title = OPISY[i]; box.appendChild(s); });
+  return box;
+}
+
+function linkLinii(kod) {
+  const info = liniePoKodzie.get(kod);
+  const pl = plakietka(kod, info && info.kolor, info && info.tekst);
+  if (!info) return pl;                       // brak strony linii
+  const a = komorka('a', undefined, 'ui-link-plakietka');
+  a.href = 'linia.html?kod=' + encodeURIComponent(kod);
+  a.setAttribute('aria-label', 'Linia ' + kod);
+  a.appendChild(pl);
+  return a;
+}
+
+const nazwaPociagu = p => [p.kat, p.nr.split('/')[0], p.nazwa].filter(Boolean).join(' ');
+
+function relacjaLinii(kod) {
+  const l = liniePoKodzie.get(kod);
+  return l ? l.od + ' – ' + l.do : '';
+}
+
+const porownaj = (a, b) => a.localeCompare(b, 'pl', { numeric: true });
+const PORZADEK = {
+  sr: (a, b) => kierunek * (a.srednia - b.srednia),
+  nazwa: (a, b) => kierunek * porownaj(a.nr, b.nr),
+  // pociągi bez linii zawsze na końcu; w obrębie linii od najpunktualniejszych
+  linia: (a, b) => (!a.linia - !b.linia) || kierunek * porownaj(a.linia, b.linia) || a.srednia - b.srednia,
+};
+
+function przyciskSortowania(kol, tekst, klasa) {
+  const znak = sortuj === kol ? (kierunek > 0 ? ' ▲' : ' ▼') : '';
+  const b = komorka('button', tekst + znak, klasa);
+  b.type = 'button';
+  b.title = 'Sortuj według kolumny ' + tekst;
+  b.onclick = () => {
+    kierunek = sortuj === kol ? -kierunek : 1;
+    sortuj = kol;
+    rysuj();
+  };
+  return b;
+}
+
+// na telefonie nagłówek tabeli jest ukryty, więc sortowanie ma osobne przyciski
+function pasekSortowania() {
+  const box = document.getElementById('sortowanie');
+  const kolumny = widok === 'pociagi' ? [['sr', 'Śr.'], ['nazwa', 'Pociąg'], ['linia', 'Linia']] : [['sr', 'Śr.'], ['linia', 'Linia']];
+  box.replaceChildren(komorka('span', 'Sortuj:'), ...kolumny.map(([kol, t]) => {
+    const b = przyciskSortowania(kol, t, 'ui-chip');
+    b.setAttribute('aria-pressed', sortuj === kol);
+    return b;
+  }));
+}
+
+function wiersz(w, lp) {
+  const tr = document.createElement('tr');
+  const dodaj = (klasa, tresc) => {
+    const td = tr.insertCell();
+    td.className = klasa;
+    if (tresc instanceof Node) td.appendChild(tresc); else td.textContent = tresc;
+    return td;
+  };
+  let href = '';
+  dodaj('lp', lp);
+  if (widok === 'pociagi') {
+    href = w.url ? 'pociag.html?' + w.url : '';
+    const n = komorka(href ? 'a' : 'span', nazwaPociagu(w), 'ui-link-pociag');
+    if (href) n.href = href;
+    dodaj('nazwa', n);
+    dodaj('linia', w.linia ? linkLinii(w.linia) : '');
+    dodaj('relacja', w.od + ' – ' + w.do);
+  } else {
+    href = liniePoKodzie.has(w.linia) ? 'linia.html?kod=' + encodeURIComponent(w.linia) : '';
+    dodaj('linia', linkLinii(w.linia));
+    dodaj('relacja', relacjaLinii(w.linia));
+    dodaj('ile', 'Pociągów: ' + w.pociagow + ' · kursów: ' + w.n);
+  }
+  const m = Math.round(w.srednia);
+  const sr = komorka('span', String(m), 'ui-srednia');
+  sr.style.background = kolorMinut(m);
+  sr.title = 'Średnie opóźnienie: ' + liczbaPl(w.srednia, 1) + ' min, kursów: ' + w.n;
+  dodaj('sr', sr);
+  dodaj('kratki', kratki(w));
+  if (href) {
+    tr.className = 'ui-wiersz-klik';
+    tr.addEventListener('click', e => { if (!e.target.closest('a')) location.href = href; });
+  }
+  return tr;
+}
+
+function rysuj() {
+  for (const b of document.querySelectorAll('[data-widok]')) b.setAttribute('aria-pressed', b.dataset.widok === widok);
+  if (widok === 'linie' && sortuj === 'nazwa') { sortuj = 'sr'; kierunek = 1; }
+  pasekSortowania();
+  const wszystkie = dane[widok].slice().sort(PORZADEK[sortuj]);
+  const q = norm(pole.value.trim());
+  const pasuje = wszystkie.map((w, i) => [w, i + 1]).filter(([w]) => !q || norm(widok === 'pociagi'
+    ? [nazwaPociagu(w), w.nr, w.linia, w.od, w.do].join(' ')
+    : w.linia + ' ' + relacjaLinii(w.linia)).includes(q));
+  if (!pasuje.length) { pokazStan(lista, 'brak', widok === 'pociagi' ? 'Brak pasujących pociągów.' : 'Brak pasujących linii.'); return; }
+
+  const tab = document.createElement('table');
+  tab.className = 'ui-tabela ui-tabela--karty ui-tabela--punkt';
+  const g = tab.createTHead().insertRow();
+  const kolumny = widok === 'pociagi'
+    ? [['#', 'lp'], ['Pociąg', 'nazwa'], ['Linia', 'linia'], ['Relacja', 'relacja']]
+    : [['#', 'lp'], ['Linia', 'linia'], ['Relacja', 'relacja'], ['Liczebność', 'ile']];
+  for (const [t, kl] of [...kolumny, ['Śr.', 'sr'], ['', 'kratki']]) {
+    const th = document.createElement('th');
+    th.className = kl;
+    if (['sr', 'nazwa', 'linia'].includes(kl)) {
+      th.appendChild(przyciskSortowania(kl, t, 'ui-sortuj'));
+      if (sortuj === kl) th.setAttribute('aria-sort', kierunek > 0 ? 'ascending' : 'descending');
+    } else if (kl === 'kratki') th.appendChild(etykietyKratek());
+    else th.textContent = t;
+    g.appendChild(th);
+  }
+  const cialo = tab.createTBody();
+  for (const [w, lp] of pasuje) cialo.appendChild(wiersz(w, lp));
+  lista.replaceChildren(tab);
+}
+
+function opisOkresu() {
+  const data = s => s.split('-').reverse().join('.');
+  return 'Średnie opóźnienie pociągów PKP Intercity na stacji końcowej, w minutach, ' +
+    data(dane.od) + ' – ' + data(dane.do) + ' (dni z danymi: ' + dane.dni + '). ' +
+    'Kratki pokazują udział kursów przed czasem (<0), do 5 minut (0) i z opóźnieniem ponad 5, 10, 20 … 60 minut.' +
+    (dane.dni < 7 ? ' Danych jest jeszcze mało, więc średnie mogą się mocno zmieniać.' : '');
+}
+
+async function start() {
+  pokazStan(lista, 'ladowanie');
+  const [d, spis] = await Promise.all([wczytajPlik('punktualnosc.json'), wczytajPlik('linie.json')]);
+  if (!d) {
+    document.getElementById('opis').textContent = '';
+    pokazStan(lista, 'blad', 'Nie udało się wczytać ' + FOLDER_JSON + 'punktualnosc.json.');
+    return;
+  }
+  dane = d;
+  if (Array.isArray(spis)) liniePoKodzie = new Map(spis.map(l => [l.kod, l]));
+  document.getElementById('opis').textContent = opisOkresu();
+  document.getElementById('legenda').appendChild(etykietyKratek());
+  for (const b of document.querySelectorAll('[data-widok]')) b.addEventListener('click', () => {
+    widok = b.dataset.widok;
+    history.replaceState(null, '', widok === 'linie' ? '?widok=linie' : location.pathname);
+    rysuj();
+  });
+  pole.addEventListener('input', rysuj);
+  rysuj();
+}
+start();
+</script>
+</body>
+</html>

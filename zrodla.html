@@ -23,10 +23,28 @@
 
   <section class="ui-karta ui-sekcja">
   <h2 class="ui-h2">Opracowanie GTFS</h2>
-  <p>Dane rozkładowe pochodzą z pliku GTFS udostępnianego przez 
-     (<a href="https://mkuran.pl/gtfs/">Mikołaja Kuranowskiego</a>). Plik jest udostępniony na licencji MIT,
+  <p>Podstawą jest plik GTFS udostępniany przez <a href="https://mkuran.pl/gtfs/">Mikołaja Kuranowskiego</a>,
+     przetworzony na potrzeby tej strony. Plik jest udostępniony na licencji MIT,
      Copyright &copy; 2025&ndash;2026 Mikołaj Kuranowski. Pełny tekst licencji znajduje się w pliku
      <a href="LICENSE-GTFS.txt">LICENSE-GTFS.txt</a>.</p>
+  </section>
+
+  <section class="ui-karta ui-sekcja">
+  <h2 class="ui-h2">API PKP PLK</h2>
+  <p>Dla dat wykraczających poza plik GTFS rozkład PKP Intercity pochodzi z API PKP Polskich Linii
+     Kolejowych S.A. Te dane nie są objęte licencją MIT i podlegają regulaminowi API.</p>
+  </section>
+
+  <section class="ui-karta ui-sekcja">
+  <h2 class="ui-h2">Punktualność</h2>
+  <p>Dane o opóźnieniach na stronie <a href="punktualnosc.html">Punktualność</a> pochodzą z
+     <a href="https://pdp-api.plk-sa.pl/">API PKP Polskich Linii Kolejowych S.A.</a> i podlegają
+     <a href="https://pdp-api.plk-sa.pl/api/v1/terms/html?lang=pl">regulaminowi API</a>.
+     Zestawienia powstają własnym skryptem i nie są oficjalną statystyką PKP PLK ani przewoźnika.</p>
+  <p id="okres-opoznien" hidden></p>
+  <p>Liczone jest opóźnienie przyjazdu na ostatnią nieodwołaną stację, tylko dla przyjazdów potwierdzonych
+     w danych PLK. Okres obejmuje najwyżej 21 ostatnich dni. PKP PLK nie gwarantuje kompletności ani poprawności
+     danych, a informacje o opóźnieniach nie mogą być podstawą roszczeń wobec przewoźników ani PKP PLK.</p>
   </section>
 
   <section class="ui-karta ui-sekcja">
@@ -37,11 +55,11 @@
 
   <section class="ui-karta ui-sekcja">
   <h2 class="ui-h2">Licencja tego projektu</h2>
-  <p>Kod źródłowy i schemat schemat.svg są udostępnione na licencji MIT (zob. plik <a href="LICENSE.txt">LICENSE.txt</a>).</p>
+  <p>Kod źródłowy i schemat schemat.svg są udostępnione na licencji MIT (zob. plik <a href="LICENSE.txt">LICENSE.txt</a>). Licencja nie obejmuje danych z API PKP PLK.</p>
   <p>Błędy i uwagi: <a href="https://github.com/zygfryddrzewiecki-beep/schemat_kolejowy/issues">link</a>.</p>
   </section>
 
-  <footer class="ui-stopka"><a href="index.html">Schemat</a> · <a href="linie.html">Linie</a></footer>
+  <footer class="ui-stopka"><a href="index.html">Schemat</a> · <a href="linie.html">Linie</a> · <a href="punktualnosc.html">Punktualność</a></footer>
 </main>
 <script src="wspolne.js"></script>
 <script>
@@ -51,6 +69,13 @@
   const p = document.getElementById('zakres');
   p.textContent = 'Dane w tej wersji strony obejmują rozkład ważny od ' + dataPelna(zIso(sr.zakres[0])) +
     ' do ' + dataPelna(zIso(sr.zakres[1])) + '.';
+  p.hidden = false;
+})();
+(async () => {
+  const d = await wczytajPlik('punktualnosc.json');
+  if (!d) return;
+  const p = document.getElementById('okres-opoznien');
+  p.textContent = 'Obecne zestawienie obejmuje dni od ' + dataPelna(zIso(d.od)) + ' do ' + dataPelna(zIso(d.do)) + '.';
   p.hidden = false;
 })();
 </script>
