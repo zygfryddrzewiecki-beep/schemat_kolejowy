@@ -338,8 +338,6 @@ button { font: inherit; }
 #przew summary, #legenda summary { cursor: pointer; padding: 6px 0; }
 #przew-lista { max-height: 180px; overflow-y: auto; border: 1px solid var(--linia); border-radius: 6px; padding: 6px 8px; background: #fff; }
 #przew-lista label { display: block; padding: 2px 0; cursor: pointer; }
-#link-strony { margin: 2px 0 8px; font-size: 14px; }
-#link-strony a { color: var(--granat); text-decoration: none; font-weight: 600; }
 .diag h3 { margin: 14px 0 4px; font-size: 15px; }
 .diag ul { margin: 0; padding-left: 18px; font-size: 13px; }
 
@@ -408,3 +406,27 @@ button { font: inherit; }
   .ui-tabela--punkt td.kratki .ui-kratki { grid-template-columns: repeat(9, 1fr); }
   .ui-tabela--punkt td.ile { grid-area: 4 / 1 / 5 / 4; font-size: 12px; color: var(--tekst-2); }
 }
+
+/* ===== wiersz pociągu z nr, kategorią i trakcją (index.html) ===== */
+.mapa #tabela tr.klik.odj { grid-template-columns: 58px 66px 30px minmax(0, 1fr) auto; column-gap: 6px; align-items: baseline; }
+.mapa #tabela tr.klik.odj td.godz { grid-area: 1 / 1; }
+.mapa #tabela tr.klik.odj td.o-nr { grid-area: 1 / 2; white-space: nowrap; font-size: 13px; }
+.mapa #tabela tr.klik.odj td.o-kat { grid-area: 1 / 3; font-size: 13px; font-weight: 700; }
+.mapa #tabela tr.klik.odj td.o-nazwa { grid-area: 1 / 4; overflow-wrap: anywhere; }
+.mapa #tabela tr.klik.odj td.o-trakcja { grid-area: 1 / 5; font-size: 12px; color: var(--tekst-2); text-align: right; }
+.mapa #tabela tr.klik.odj td.o-relacja { grid-area: 2 / 2 / 3 / 6; font-size: 13px; color: var(--tekst-2); margin-top: 2px; }
+@media (min-width: 701px) {
+  .mapa #okno { width: min(480px, calc(100vw - 24px)); }
+}
+@media (max-width: 700px) {
+  .mapa #tabela tr.klik.odj { grid-template-columns: 58px 66px minmax(0, 1fr); }
+  .mapa #tabela tr.klik.odj td.o-kat { grid-area: 2 / 2; }
+  .mapa #tabela tr.klik.odj td.o-nazwa { grid-area: 1 / 3; }
+  .mapa #tabela tr.klik.odj td.o-trakcja { grid-area: 2 / 3; text-align: left; }
+  .mapa #tabela tr.klik.odj td.o-relacja { grid-area: 3 / 2 / 4 / 4; }
+}
+
+/* ---------- wiersz przycisków w panelu (index.html): „Wróć” po lewej, „Otwórz stronę…” po prawej ---------- */
+.o-akcje { display: flex; align-items: center; gap: 8px; }
+.o-akcje a.ui-przycisk { display: inline-flex; align-items: center; box-sizing: border-box; margin-left: auto; color: var(--tekst); text-decoration: none; }
+.o-akcje a.ui-przycisk[hidden] { display: none; }

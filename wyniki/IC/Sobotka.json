@@ -1,1 +1,1 @@
-{"id": "Sobotka", "nazwa": "Sobótka", "linie": [], "odjazdy": [{"godzina": "13:35", "stacja": "Sobótka", "pociag": "ICN 66106/7 Sowa Wrocław Główny", "kierunek": "Wrocław Główny", "s": "3668", "k": "22479"}]}
+{"id": "Sobotka", "nazwa": "Sobótka", "linie": [], "odjazdy": [{"godzina": "13:35", "stacja": "Sobótka", "pociag": "ICN 66106/7 Sowa Wrocław Główny", "kierunek": "Wrocław Główny", "s": "3668", "k": "22479", "nr": "66106/7", "kat": "", "nz": "Sowa", "skad": "Wrocław Nadodrze", "od": "10:15", "do": "14:17"}]}

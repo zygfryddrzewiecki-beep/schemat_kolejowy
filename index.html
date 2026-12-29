@@ -28,9 +28,8 @@
   </div>
   <div id="przewijane">
     <div id="data-opis"></div>
-    <button class="ui-przycisk" id="wroc" hidden>← Wróć</button>
+    <div class="o-akcje"><button class="ui-przycisk" id="wroc" hidden>← Wróć</button><a class="ui-przycisk" id="do-strony" hidden></a></div>
     <h2 id="tytul" class="ui-tab">Wybierz stację lub linię</h2>
-    <div id="link-strony" hidden></div>
     <div id="info" role="status">Zobaczysz tu odjazdy lub pociągi w wybranym dniu.</div>
     <div id="chipy"></div>
     <input class="ui-pole" id="filtr" type="search" placeholder="Filtry po przecinku: P12, Kraków" aria-label="Filtry" hidden>
@@ -54,15 +53,14 @@ const LIMIT_WIERSZY = 400;        // maks. liczba wierszy na liście pociągów 
 const NS = 'http://www.w3.org/2000/svg';
 const kontener = document.getElementById('schemat');
 const tytul = document.getElementById('tytul');
-const linkStrony = document.getElementById('link-strony');
+const doStrony = document.getElementById('do-strony');
 let kolory = {};   // kod linii -> wpis z linie.json
 let ruch = null;   // obsługa przesuwania/przybliżania schematu (panZoom)
-function ustawLink(href, tekst) {   // odnośnik do osobnej strony linii/pociągu pod tytułem panelu
-  linkStrony.replaceChildren();
-  linkStrony.hidden = !href;
+function ustawLink(href, tekst) {   // przycisk do osobnej strony linii/pociągu, w wierszu z „Wróć”
+  doStrony.hidden = !href;
   if (!href) return;
-  const a = document.createElement('a'); a.href = href; a.textContent = tekst;
-  linkStrony.appendChild(a);
+  doStrony.href = href;
+  doStrony.textContent = tekst;
 }
 const info = document.getElementById('info');
 const chipy = document.getElementById('chipy');
@@ -278,7 +276,11 @@ async function pokazInne() {
 async function pokazKurs(kod, idx, przewId) {
   const dane = await wczytajKursy(kod, przewId);
   if (!dane || !dane.kursy[idx]) return;
-  kurs = { kod, idx, przewId, dane: dane.kursy[idx] };
+  // kursowanie liczymy dla wszystkich wpisów o tym samym numerze (bywa kilka na różne okresy)
+  const d = dane.kursy[idx];
+  const numer = k => k.nr || rozbierzNazwe(k.p, '').numer;
+  const sidy = numer(d) ? Object.values(dane.kursy).filter(k => numer(k) === numer(d)).map(k => k.s) : [d.s];
+  kurs = { kod, idx, przewId, dane: d, sidy };
   rysuj();
 }
 
@@ -327,24 +329,43 @@ function polaczSklady(lista) {
   return osobne.map(o => (dodane.has(o.k) ? { ...o, razem: dodane.get(o.k) } : o));
 }
 
+// Wiersz z pociągiem (widok stacji i linii): godzina | nr | kat. | nazwa | trakcja, pod spodem relacja.
+// Pola nr, kat, nz, tr dopisuje dane_bocznica/polacz_z_gtfs.py; bez nich rozbieramy nazwę z GTFS.
+function wierszPociagu(godzina, o, napis, ostatnia, data) {
+  const r = o.nz !== undefined ? o : rozbierzNazwe(napis, ostatnia);
+  const nazwa = o.nz !== undefined ? o.nz : (r.numer ? napis.slice(napis.indexOf(r.numer) + r.numer.length).replace(ostatnia, '').trim() : napis);
+  const w = document.createElement('tr');
+  w.className = 'klik odj';
+  w.title = 'Pokaż trasę pociągu';
+  w.append(komorka('td', godzina, 'godz'), komorka('td', r.nr || r.numer || '', 'o-nr'),
+    komorka('td', r.kat || '', 'o-kat'), komorka('td', nazwa, 'o-nazwa'),
+    komorka('td', trakcjaNaDzien(o.tr, data), 'o-trakcja'), komorka('td', undefined, 'o-relacja'));
+  return w;
+}
+// "tr" to napis albo lista [od, do, lokomotywa], gdy trakcja zmienia się w trakcie rozkładu
+function trakcjaNaDzien(tr, data) {
+  if (!Array.isArray(tr)) return tr || '';
+  const d = iso(data);
+  return (tr.find(x => x[0] <= d && d <= x[1]) || [])[2] || '';
+}
+const zGodzina = (stacja, t) => (stacja || '') + (t ? ' ' + t : '');
+
 function tabelaOdjazdow(wiersze) {
   const wieluPrzewoznikow = wybrani.size > 1;
   const wieleStacji = new Set(widok.odjazdy.map(o => o.stacja)).size > 1;
   const t = document.createElement('table');
   polaczSklady(wiersze).forEach(o => {
-    const w = document.createElement('tr');
-    w.className = 'klik';
-    w.title = 'Pokaż trasę pociągu';
+    const data = o.n ? new Date(wybranaData.getTime() - DOBA) : wybranaData;   // doba, w której kurs ruszył
+    const w = wierszPociagu(o.godzina, o, o.pociag, o.kierunek, data);
     w.addEventListener('click', () => pokazKurs(o.l || '', o.k, o.p));
-    w.appendChild(komorka('td', o.godzina, 'godz'));
-    const p = komorka('td', o.pociag);
-    if (o.l) p.prepend(znaczek(o.l), ' ');
-    if (!o.l && wieluPrzewoznikow) p.appendChild(male(nazwaPrzewoznika(o.p)));
-    
-    w.appendChild(p);
-    const k = komorka('td', o.kierunek);
+    const nazwa = w.querySelector('.o-nazwa');
+    if (o.l) nazwa.prepend(znaczek(o.l), ' ');
+    if (!o.l && wieluPrzewoznikow) nazwa.appendChild(male(nazwaPrzewoznika(o.p)));
+    const k = w.querySelector('.o-relacja');
+    if (o.skad) k.append(zGodzina(o.skad, o.od) + ' → ');
+    k.append(zGodzina(o.kierunek, o.do));
     (o.razem || []).filter((c, i, l) => c.kierunek !== o.kierunek && l.findIndex(x => x.kierunek === c.kierunek) === i).forEach(c => {
-      const b = komorka('button', c.kierunek, 'czesc-skladu');
+      const b = komorka('button', zGodzina(c.kierunek, c.do), 'czesc-skladu');
       b.type = 'button';
       b.style.cssText = 'font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer';
       b.title = 'Pokaż trasę: ' + c.pociag;
@@ -352,7 +373,6 @@ function tabelaOdjazdow(wiersze) {
       k.append(' / ', b);
     });
     if (wieleStacji && o.stacja) k.appendChild(male('odj. ze stacji: ' + o.stacja));
-    w.appendChild(k);
     t.appendChild(w);
   });
   return t;
@@ -501,14 +521,11 @@ function wierszeKursow(kursy, pokazPrzewoznika) {
   const t = document.createElement('table');
   kursy.forEach(k => {
     const pocz = k.t[0], koniec = k.t[k.t.length - 1];
-    const w = document.createElement('tr');
-    w.className = 'klik';
+    const w = wierszPociagu(fmtCzas(pocz[3] || pocz[2]), k, k.nazwaPociagu, koniec[1], wybranaData);
     w.addEventListener('click', () => pokazKurs(widok.kod || '', k.idx, k.przew));
-    w.appendChild(komorka('td', fmtCzas(pocz[3] || pocz[2]), 'godz'));
-    const p = komorka('td', k.nazwaPociagu);
-    p.appendChild(male(pocz[1] + ' → ' + koniec[1] + ' (przyj. ' + fmtCzas(koniec[2] || koniec[3]) + ')'));
-    if (pokazPrzewoznika) p.appendChild(male(nazwaPrzewoznika(k.przew)));
-    w.appendChild(p);
+    const rel = w.querySelector('.o-relacja');
+    rel.append(zGodzina(pocz[1], fmtCzas(pocz[3] || pocz[2])) + ' → ' + zGodzina(koniec[1], fmtCzas(koniec[2] || koniec[3])));
+    if (pokazPrzewoznika) rel.appendChild(male(nazwaPrzewoznika(k.przew)));
     t.appendChild(w);
   });
   return t;
@@ -578,6 +595,23 @@ function rysujInne() {
 }
 
 
+// "Kursuje codziennie." / "…codziennie do 29.08.2027." / "Kursuje w dni: pn–pt." / "Kursuje nieregularnie."
+function opisKursowaniaPanelu(sidy) {
+  const dni = dniKursowania(sidy);
+  const jade = dni.filter(x => x.jedzie);
+  if (!jade.length) return opisKursowania(dni).replace(/^./, z => z.toUpperCase()) + '.';
+  const od = jade[0].d, do_ = jade[jade.length - 1].d;
+  const ciagle = dni.filter(x => x.d >= od && x.d <= do_).length === jade.length;
+  if (ciagle) {
+    // datę początku podajemy tylko, gdy to wyraźnie później niż początek danych
+    const start = od - zakresOd > 7 * DOBA ? ' od ' + dataPelna(od) : '';
+    return 'Kursuje codziennie' + start + (do_ < zakresDo ? ' do ' + dataPelna(do_) : '') + '.';
+  }
+  const opis = opisKursowania(dni);
+  if (opis.startsWith('nieregularnie')) return 'Kursuje nieregularnie.';
+  return 'Kursuje ' + (opis.startsWith('codziennie') ? '' : 'w dni: ') + opis + '.';
+}
+
 function rysujKurs() {
   wroc.hidden = false;
   filtr.hidden = true;
@@ -585,11 +619,12 @@ function rysujKurs() {
   const d = kurs.dane;
   tytul.textContent = d.p;
   const nr = rozbierzNazwe(d.p, '').numer.replace('/', '-');
-  ustawLink(nr ? 'pociag.html?' + (kurs.kod ? 'linia=' + encodeURIComponent(kurs.kod) : 'przew=' + encodeURIComponent(kurs.przewId || '')) +
-    '&nr=' + encodeURIComponent(nr) : null, 'Otwórz stronę pociągu →');
-  info.textContent = aktywna(d.s, wybranaData)
-    ? 'Kursuje w wybranym dniu.'
-    : 'W wybranym dniu ten pociąg nie kursuje (trasa pokazana poglądowo).';
+  ustawLink(null);
+  if (nr) {
+    ustawLink('pociag.html?' + (kurs.kod ? 'linia=' + encodeURIComponent(kurs.kod) : 'przew=' + encodeURIComponent(kurs.przewId || '')) +
+      '&nr=' + encodeURIComponent(nr), 'Otwórz stronę pociągu →');
+  }
+  info.textContent = opisKursowaniaPanelu(kurs.sidy);
 
   const st = statystykiKursu(d);
   const przyblizone = d.g === 0;
@@ -597,20 +632,20 @@ function rysujKurs() {
   podsumowanie.className = 'podsumowanie';
   const linia = tekst => podsumowanie.appendChild(komorka('div', tekst));
   if (st && st.km != null) {
-    linia('Długość trasy: ' + (przyblizone ? '~' : '') + liczbaPl(st.km, 1) + ' km (' +
-          (przyblizone ? 'w linii prostej między stacjami, przybliżone' : 'wg dokładnej geometrii trasy') + ')');
+    linia('Długość trasy: ' + (przyblizone ? '~' : '') + liczbaPl(st.km, 1) + ' km');
     if (st.czas != null && st.handlowa != null) {
-      linia('Czas przejazdu: ' + Math.floor(st.czas / 60) + ' h ' + String(st.czas % 60).padStart(2, '0') +
-            ' min · prędkość handlowa: ' + (przyblizone ? '~' : '') + liczbaPl(st.handlowa, 0) + ' km/h');
+      linia('Czas przejazdu: ' + Math.floor(st.czas / 60) + ' h ' + String(st.czas % 60).padStart(2, '0') + ' min');
+      linia('Prędkość handlowa: ' + (przyblizone ? '~' : '') + liczbaPl(st.handlowa, 0) + ' km/h');
     }
     if (st.najszybszy) {
       linia('Najwyższa prędkość między stacjami: ' + (przyblizone ? '~' : '') + liczbaPl(st.najszybszy.v, 0) +
-            ' km/h (' + d.t[st.najszybszy.i - 1][1] + ' → ' + d.t[st.najszybszy.i][1] + ')');
+            ' km/h ');
     }
   }
   if (d.tb) linia('Tabor: ' + d.tb);
 
   const t = document.createElement('table');
+  t.className = 'przebieg';
   const naglowek = document.createElement('tr');
   (st ? ['Stacja', 'Przyj.', 'Odj.', 'km', 'km/h'] : ['Stacja', 'Przyj.', 'Odj.'])
     .forEach(n => naglowek.appendChild(komorka('th', n)));
@@ -949,7 +984,7 @@ function panZoom(svg) {
     if (!rr.length) return;
     const l = Math.min(...rr.map(r => r.left)), p = Math.max(...rr.map(r => r.right));
     const g = Math.min(...rr.map(r => r.top)), d = Math.max(...rr.map(r => r.bottom));
-    const x0 = waski() ? 0 : 400, w = innerWidth - x0, y0 = kontener.getBoundingClientRect().top, h = waski() ? innerHeight * 0.5 : innerHeight - y0;
+    const x0 = waski() ? 0 : document.getElementById('okno').getBoundingClientRect().right + 8, w = innerWidth - x0, y0 = kontener.getBoundingClientRect().top, h = waski() ? innerHeight * 0.5 : innerHeight - y0;
     const nk = Math.min(4, Math.max(MIN, k * 0.8 * Math.min(w / (p - l), h / (d - g))));
     const [sx, sy] = naSchemat((l + p) / 2, (g + d) / 2), [ax, ay] = naSchemat(x0 + w / 2, y0 + h / 2);
     const wx = (sx - tx) / k, wy = (sy - ty) / k;
