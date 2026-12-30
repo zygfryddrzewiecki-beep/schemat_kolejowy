@@ -21,9 +21,10 @@
     </details>
     <div id="tresc"></div>
   </div>
-  <footer class="ui-stopka">Dane: PKP Polskie Linie Kolejowe S.A. oraz GTFS z mkuran.pl, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
+  <footer class="ui-stopka">Dane: PKP Polskie Linie Kolejowe S.A. oraz GTFS z mkuran.pl, przetworzone własnym skryptem. Zestawienia: <a href="https://bocznica.eu">bocznica.eu</a>. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
 </main>
 <script src="wspolne.js"></script>
+<script src="zestawienie.js"></script>
 <script>
 const KOLORY = ['#003c78', '#b83b0a', '#23733a', '#7a2a89', '#a81f50', '#0b7285', '#5f3dc4', '#8a5300'];
 const MIESIACE = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
@@ -187,7 +188,7 @@ function rysuj(kierunki, k, w) {
     const roz = [bez.length ? 'bez: ' + bez.join(', ') : '', dod.length ? 'dodatkowo: ' + dod.join(', ') : ''].filter(Boolean);
     czesci.push(el('p', 'Względem wariantu A: ' + (roz.join('; ') || 'te same stacje, inne godziny') + '.', 'ui-opis'));
   }
-  czesci.push(kafle(r, st, pk), h('Rozkład jazdy'), tabelaStacji(r, st, pk));
+  czesci.push(kafle(r, st, pk), panelZestawienia(r, wr.dni), h('Rozkład jazdy'), tabelaStacji(r, st, pk));
   if (st && st.najszybszy && st.km > 0) czesci.push(h('Profil prędkości'), profil(r, st, pk));
   czesci.push(h('Kiedy kursuje'), wars[0].dni.length ? kalendarz(wars, wybierz) : el('p', 'Brak danych o kalendarzu (nie znaleziono services.json).', 'ui-opis'));
   tresc.replaceChildren(...czesci);

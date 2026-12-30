@@ -430,3 +430,36 @@ button { font: inherit; }
 .o-akcje { display: flex; align-items: center; gap: 8px; }
 .o-akcje a.ui-przycisk { display: inline-flex; align-items: center; box-sizing: border-box; margin-left: auto; color: var(--tekst); text-decoration: none; }
 .o-akcje a.ui-przycisk[hidden] { display: none; }
+
+/* ===== panel „Zestawienie” (zestawienie.js) ===== */
+:root { --szerokosc: 1800px; }
+body.ui .ui-main, body.ui .ui-main.ui-main--pociag, .ui-naglowek-w { max-width: var(--szerokosc); }
+body.ui .ui-main.ui-main--tekst { max-width: 960px; }
+.zs-glowa, .zs-wiersz { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; }
+.zs-glowa { margin: var(--odstep-6) 0 var(--odstep-2); }
+.zs-glowa .ui-h2 { margin: 0; }
+.zs-data { font-size: 14px; }
+.zs-data input { font: inherit; min-height: 36px; margin-left: 4px; }
+.zs-wiersz { margin: 16px 0 4px; }
+.zs-odcinek { font-size: var(--skala-tekst); margin: 0; }
+.zs-legenda { font-size: var(--skala-male); border-left: 3px solid #e8730c; padding-left: 6px; }
+.zs-pas { display: flex; align-items: stretch; overflow-x: auto; background: var(--biel); border: 1px solid var(--linia); border-radius: var(--promien); padding: 8px; }
+.zs-kierunek { flex: none; padding: 36px 8px 0 0; font-size: 22px; }
+.zs-grupa { flex: none; border-left: 3px solid #b5b5bb; margin-left: 6px; padding-left: 6px; }
+.zs-grupa--dzielona { border-left-color: #e8730c; }
+.zs-relacja { font-size: var(--skala-male); font-weight: 700; height: 20px; }
+.zs-wagony { display: flex; }
+.zs-lok { padding-top: 20px; }
+.zs-pojazd { flex: none; min-width: 150px; text-align: center; }
+.zs-pojazd img { display: block; height: 52px; width: auto; margin: 0 auto; }
+.zs-lustro { transform: scaleX(-1); }
+.zs-info { width: 0; min-width: 100%; padding: 4px 4px 0; box-sizing: border-box; font-size: 14px; }
+.zs-nr { font-size: var(--skala-sr); color: #1b6b45; }
+.zs-nr--1 { color: #a3262f; }
+.zs-ikony { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; margin: 4px 0; font-weight: 700; font-size: 12px; }
+.zs-ikona { width: 22px; height: 22px; }
+.zs-male { font-size: var(--skala-male); }
+.zs-male summary { cursor: pointer; }
+.zs-ikony a { display: flex; }
+.zs-male div { text-align: left; margin-top: 2px; }
+.zs-male summary { text-align: left; }
