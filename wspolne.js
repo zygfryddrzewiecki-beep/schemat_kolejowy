@@ -259,3 +259,49 @@ function pokazStan(kontener, typ, tekst) {
   kontener.replaceChildren(d);
   return d;
 }
+
+// ===== panel „Trasa pociągu” (linia.html i pociag.html) =====
+// Ustawia panel (rozwinięty na komputerze, zwinięty na telefonie) i zwraca funkcję wczytującą trasy/trasa_<kod>.svg
+function panelTrasy() {
+  const sekcja = document.getElementById('trasa-sekcja');
+  const MARGINES_TRASY = 20;
+  sekcja.open = matchMedia('(min-width: 701px)').matches;
+
+  // viewBox = obszar treści + margines; liczony tylko przy otwartej sekcji (ukryty SVG ma zerowe wymiary)
+  function dopasujWidok() {
+    const svg = sekcja.querySelector('#trasa > svg');
+    if (!sekcja.open || !svg) return;
+    const b = svg.getBBox(), M = MARGINES_TRASY;
+    if (b.width && b.height) svg.setAttribute('viewBox', [b.x - M, b.y - M, b.width + 2 * M, b.height + 2 * M].join(' '));
+  }
+
+  // drugi przebieg po załadowaniu czcionki, bo zmienia ona szerokość napisów
+  function odswiezWidok() {
+    dopasujWidok();
+    document.fonts.ready.then(dopasujWidok);
+  }
+  sekcja.addEventListener('toggle', odswiezWidok);
+
+  async function wczytajTrase(kod) {
+    const kontener = document.getElementById('trasa');
+    if (!kod) { kontener.textContent = 'Brak widoku trasy dla tego pociągu.'; return; }
+    try {
+      const res = await fetch('trasy/trasa_' + encodeURIComponent(kod) + '.svg');
+      if (!res.ok) throw new Error(res.status);
+      const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
+      if (doc.documentElement.nodeName !== 'svg') throw new Error('svg');
+      const svg = document.importNode(doc.documentElement, true);
+      svg.removeAttribute('width');
+      svg.removeAttribute('height');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', 'Widok trasy linii ' + kod);
+      svg.style.cssText = 'display:block;width:100%;height:auto';
+      kontener.replaceChildren(svg);
+      odswiezWidok();
+    } catch {
+      kontener.textContent = 'Widok trasy dla tej linii nie jest jeszcze dostępny.';
+    }
+  }
+
+  return wczytajTrase;
+}

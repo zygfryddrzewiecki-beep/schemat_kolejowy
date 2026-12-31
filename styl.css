@@ -463,3 +463,13 @@ body.ui .ui-main.ui-main--tekst { max-width: 960px; }
 .zs-ikony a { display: flex; }
 .zs-male div { text-align: left; margin-top: 2px; }
 .zs-male summary { text-align: left; }
+
+/* ---------- przycisk powrotu obok tytułu (linia.html, pociag.html) ---------- */
+.ui-tytul-wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-3); margin: var(--odstep-4) 0 var(--odstep-2); }
+.ui-tytul-wiersz .ui-h1 { flex: 1 1 0; min-width: 150px; margin: 0; }
+body.ui a.ui-przycisk--link { display: inline-flex; align-items: center; box-sizing: border-box; white-space: nowrap; color: var(--tekst); text-decoration: none; }
+
+/* ---------- linia.html: panel trasy obok tabel ---------- */
+.ui-tresc-linii { min-width: 0; }
+.ui-tresc-linii > .ui-h2:not([hidden]):first-of-type { margin-top: 0; }
+@media (min-width: 701px) { .ui-tresc-linii { overflow-x: auto; } }

@@ -10,15 +10,26 @@
 <body class="ui">
 <div id="naglowek" data-aktywna="linie.html"></div>
 <main class="ui-main">
-  <a class="ui-wstecz" href="linie.html">← Wszystkie linie</a>
-  <h1 class="ui-h1 ui-h1-linia" id="tytul">Linia</h1>
+  <div class="ui-tytul-wiersz">
+    <a class="ui-przycisk ui-przycisk--link" href="linie.html">← Wszystkie linie</a>
+    <h1 class="ui-h1 ui-h1-linia" id="tytul">Linia</h1>
+  </div>
   <p class="ui-opis" id="opis">Wczytuję…</p>
 
+  <div class="ui-uklad" id="uklad">
+    <!-- widok trasy: trasy/trasa_<kod linii>.svg -->
+    <details class="ui-trasa" id="trasa-sekcja">
+      <summary>Trasa pociągu</summary>
+      <div id="trasa">Wczytywanie trasy…</div>
+    </details>
+    <div class="ui-tresc-linii">
   <h2 class="ui-h2" id="h-pociagi" hidden>Pociągi</h2>
   <div id="pociagi"></div>
 
   <h2 class="ui-h2" id="h-warianty" hidden>Warianty przebiegu i stacje</h2>
   <div id="warianty"></div>
+    </div>
+  </div>
 
   <footer class="ui-stopka">Dane: PKP Polskie Linie Kolejowe S.A. oraz GTFS z mkuran.pl, przetworzone własnym skryptem. <a href="zrodla.html">Źródła i prawa autorskie</a></footer>
 </main>
@@ -152,7 +163,12 @@ async function start() {
   const kod = new URLSearchParams(location.search).get('kod');
   const opis = document.getElementById('opis');
   const kontPociagi = document.getElementById('pociagi');
+  const bezTrasy = () => {   // brak linii: chowamy panel i układ dwukolumnowy
+    document.getElementById('trasa-sekcja').remove();
+    document.getElementById('uklad').classList.remove('ui-uklad');
+  };
   if (!kod) {
+    bezTrasy();
     opis.textContent = '';
     pokazStan(kontPociagi, 'brak', 'Nie podano linii. Wybierz ją z listy linii.');
     return;
@@ -163,11 +179,13 @@ async function start() {
 
   const [dane, sr, spis] = await Promise.all([wczytajKursy(kod), wczytajPlik('services.json'), wczytajPlik('linie.json')]);
   if (!dane) {
+    bezTrasy();
     opis.textContent = '';
     pokazStan(kontPociagi, 'brak', 'Nie ma takiej linii. Wybierz ją z listy linii.');
     return;
   }
   if (sr) przygotujSerwisy(sr);
+  panelTrasy()(kod);
   const info = Array.isArray(spis) ? spis.find(l => l.kod === kod) : null;
   const kursy = Object.values(dane.kursy);
 
