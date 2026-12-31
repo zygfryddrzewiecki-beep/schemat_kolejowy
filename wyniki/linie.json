@@ -27,8 +27,8 @@
  },
  {
   "kod": "Ex03",
-  "kursow": 225,
-  "pociagow": 47,
+  "kursow": 226,
+  "pociagow": 48,
   "od": "Hel",
   "do": "Kraków Główny",
   "takze": [
@@ -60,13 +60,14 @@
  },
  {
   "kod": "Ex11",
-  "kursow": 79,
-  "pociagow": 11,
+  "kursow": 84,
+  "pociagow": 16,
   "od": "Świnoujście",
   "do": "Warszawa Centralna",
   "takze": [
    "Szczecin Główny",
-   "Warszawa Wschodnia"
+   "Warszawa Wschodnia",
+   "Poznań Główny"
   ],
   "kolor": "#ed1c24",
   "tekst": "#fff"
@@ -178,7 +179,7 @@
  },
  {
   "kod": "P12",
-  "kursow": 244,
+  "kursow": 173,
   "pociagow": 14,
   "od": "Kraków Główny",
   "do": "Kołobrzeg",
@@ -186,7 +187,8 @@
    "Łódź Fabryczna",
    "Gdynia Główna",
    "Warszawa Gdańska",
-   "Warszawa Wschodnia"
+   "Warszawa Wschodnia",
+   "Ustka"
   ],
   "kolor": "#b0c35f",
   "tekst": "#fff"
@@ -234,8 +236,8 @@
  },
  {
   "kod": "P18",
-  "kursow": 40,
-  "pociagow": 8,
+  "kursow": 42,
+  "pociagow": 10,
   "od": "Lublin Główny",
   "do": "Wrocław Główny",
   "takze": [
@@ -307,8 +309,8 @@
  },
  {
   "kod": "P26",
-  "kursow": 24,
-  "pociagow": 6,
+  "kursow": 25,
+  "pociagow": 7,
   "od": "Київ-Пасажирськи",
   "do": "Warszawa Wschodnia",
   "takze": [
@@ -334,13 +336,12 @@
  },
  {
   "kod": "P30",
-  "kursow": 249,
-  "pociagow": 28,
-  "od": "Gdynia Główna",
+  "kursow": 206,
+  "pociagow": 26,
+  "od": "Białystok",
   "do": "Krynica-Zdrój",
   "takze": [
    "Kraków Główny",
-   "Białystok",
    "Warszawa Gdańska",
    "Zakopane",
    "Warszawa Wschodnia",
@@ -356,14 +357,15 @@
  },
  {
   "kod": "P31",
-  "kursow": 59,
-  "pociagow": 12,
+  "kursow": 61,
+  "pociagow": 14,
   "od": "Bydgoszcz Główna",
   "do": "Zakopane",
   "takze": [
    "Szczecin Główny",
    "Kraków Główny",
-   "Wrocław Główny"
+   "Wrocław Główny",
+   "Świnoujście"
   ],
   "kolor": "#d1bc7d",
   "tekst": "#fff"
@@ -479,12 +481,13 @@
  },
  {
   "kod": "P46",
-  "kursow": 36,
-  "pociagow": 5,
+  "kursow": 39,
+  "pociagow": 7,
   "od": "Warszawa Wschodnia",
   "do": "Hrubieszów Miasto",
   "takze": [
-   "Lublin Główny"
+   "Lublin Główny",
+   "Zamość Wschód"
   ],
   "kolor": "#4fa166",
   "tekst": "#fff"
@@ -736,14 +739,15 @@
  },
  {
   "kod": "Px55",
-  "kursow": 91,
-  "pociagow": 12,
+  "kursow": 93,
+  "pociagow": 14,
   "od": "Świnoujście",
   "do": "Przemyśl Główny",
   "takze": [
    "Wrocław Główny",
+   "Szczecin Główny",
    "Kraków Główny",
-   "Szczecin Główny"
+   "Kołobrzeg"
   ],
   "kolor": "#002b5c",
   "tekst": "#fff"
